@@ -241,19 +241,27 @@ namespace kepler {
         KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Prototypes can only be defined on the top level
         if (type_symbol_id != SymbolId::invalid()) {
             const TypeSymbol* type_symbol = static_cast<const TypeSymbol*>(lookup(type_symbol_id));
-            // TODO (fix): This should probably also include casts, but they need separate diagnostics because they aren't operators
-            if (is_operator_method(identifier_id)) {
-                // Check if operator is already implemented
+            const SpecialMethodKind special_method_kind = get_special_method_kind(identifier_id);
+            if (special_method_kind == SpecialMethodKind::None) {
+                // Ensure that methods aren't exported when the type isn't exported
+                if (linkage_kind == LinkageKind::Export && type_symbol->linkage_kind == LinkageKind::Internal) {
+                    const std::string message = std::format("Method cannot be exported because its type ('{}') isn't exported",
+                        StringPool::get().lookup(type_symbol->identifier_id));
+                    return std::unexpected(Diagnostic{DiagnosticCode::MismatchingLinkageKind, std::move(message)});
+                }
+            } else {
+                // Check if special method is already implemented
                 for (SymbolId method_symbol_id : type_symbol->method_symbol_ids) {
                     const PrototypeSymbol* method_symbol = static_cast<const PrototypeSymbol*>(lookup(method_symbol_id));
                     if (method_symbol->identifier_id == identifier_id && method_symbol->parameter_type_ids == parameter_type_ids) {
                         const Module* method_module = lookup(method_symbol->module_id);
                         // This isn't the best diagnostic message because the module will change depending on which file is compiled first
                         // It would be ideal to list all available candidates, however,
-                        // since the user can implement an operator n times it would be difficult to create a single list of all candidates
+                        // since the user can implement a special method n times it would be difficult to create a single list of all candidates
                         return std::unexpected(Diagnostic{
                             .code = DiagnosticCode::SymbolAlreadyExists,
-                            .message = std::format("Operator with signature '{}' is already implemented for type '{}' (first encountered implementation is in module '{}')",
+                            .message = std::format("{} with signature '{}' is already implemented for type '{}' (first encountered implementation is in module '{}')",
+                                special_method_kind == SpecialMethodKind::Cast ? "Cast" : "Operator",
                                 get_prototype_signature(identifier_id, parameter_type_ids, is_variadic, type_table),
                                 StringPool::get().lookup(type_symbol->identifier_id),
                                 StringPool::get().lookup(method_module->full_identifier_id)),
@@ -261,23 +269,18 @@ namespace kepler {
                     }
                 }
 
-                // Ensure that operator has the same linkage kind as the type
+                // Ensure that special method has the same linkage kind as the type
                 if (linkage_kind != LinkageKind::External && type_symbol->linkage_kind != linkage_kind) {
                     std::string message;
                     if (linkage_kind == LinkageKind::Internal) {
-                        message = std::format("Operator method needs to be exported because its type ('{}') is exported",
+                        message = std::format("{} needs to be exported because its type ('{}') is exported",
+                            special_method_kind == SpecialMethodKind::Cast ? "Cast" : "Operator",
                             StringPool::get().lookup(type_symbol->identifier_id));
                     } else {
-                        message = std::format("Operator method cannot be exported because its type ('{}') isn't exported",
+                        message = std::format("{} cannot be exported because its type ('{}') isn't exported",
+                            special_method_kind == SpecialMethodKind::Cast ? "Cast" : "Operator",
                             StringPool::get().lookup(type_symbol->identifier_id));
                     }
-                    return std::unexpected(Diagnostic{DiagnosticCode::MismatchingLinkageKind, std::move(message)});
-                }
-            } else {
-                // Ensure that methods aren't exported when the type isn't exported
-                if (linkage_kind == LinkageKind::Export && type_symbol->linkage_kind == LinkageKind::Internal) {
-                    const std::string message = std::format("Method cannot be exported because its type ('{}') isn't exported",
-                        StringPool::get().lookup(type_symbol->identifier_id));
                     return std::unexpected(Diagnostic{DiagnosticCode::MismatchingLinkageKind, std::move(message)});
                 }
             }
@@ -631,15 +634,18 @@ namespace kepler {
         return &modules.front();
     }
 
-    bool SymbolTable::is_operator_method(StringId prototype_identifier_id) const {
+    SpecialMethodKind SymbolTable::get_special_method_kind(StringId prototype_identifier_id) const {
         const std::string& prototype_identifier = StringPool::get().lookup(prototype_identifier_id);
         // Since this is a method (Type.Function), we need to split the identifier at the dot to get the actual function identifier
         const size_t dot_index = prototype_identifier.find('.');
         KPL_ASSERT_THAT(dot_index < prototype_identifier.size() - 1);
         const std::string function_identifier = prototype_identifier.substr(dot_index + 1);
         const StringId function_identifier_id = StringPool::get().store(function_identifier);
+        if (function_identifier_id == StringPool::get().store("__cast")) {
+            return SpecialMethodKind::Cast;
+        }
         // clang-format off
-        return function_identifier_id == get_operator_identifier_id(OperatorKind::Plus)
+        else if (function_identifier_id == get_operator_identifier_id(OperatorKind::Plus)
             || function_identifier_id == get_operator_identifier_id(OperatorKind::Minus)
             || function_identifier_id == get_operator_identifier_id(OperatorKind::Multiplication)
             || function_identifier_id == get_operator_identifier_id(OperatorKind::Division)
@@ -649,7 +655,11 @@ namespace kepler {
             || function_identifier_id == get_operator_identifier_id(OperatorKind::NotEquals)
             || function_identifier_id == get_operator_identifier_id(OperatorKind::LessEquals)
             || function_identifier_id == get_operator_identifier_id(OperatorKind::GreaterEquals)
-            || function_identifier_id == StringPool::get().store("__mneg");
-        // clang-format on
+            || function_identifier_id == StringPool::get().store("__mneg"))
+        {
+            // clang-format on
+            return SpecialMethodKind::Operator;
+        }
+        return SpecialMethodKind::None;
     }
 }

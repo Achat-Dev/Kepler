@@ -72,7 +72,7 @@ namespace kepler {
         void create_struct_symbol(Struct* struct_node);
         void create_prototype_symbols(const std::vector<ASTNode*>& top_level_nodes);
         NameResolutionResult create_prototype_symbol(Prototype* prototype, LinkageKind linkage_kind, const SourceLocation& linkage_source_location) const;
-        NameResolutionResult ensure_operator_signatures(Prototype* prototype,
+        NameResolutionResult ensure_special_method_signatures(Prototype* prototype,
             TypeId object_type_id,
             StringId method_identifier_id,
             uint32_t parameter_count) const;

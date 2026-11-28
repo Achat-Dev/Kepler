@@ -254,13 +254,13 @@ namespace kepler {
             parameter_type_identifier_ids.push_back(parameter_data.type_identifier_id);
         }
 
-        // Ensure that the method signature is correct if it's an operator
+        // Ensure that the method signature is correct if it's a special method
         if (object_type_symbol != nullptr && method_identifier_id != StringId::invalid()) {
-            const NameResolutionResult operator_signature_nrr = ensure_operator_signatures(prototype,
+            const NameResolutionResult special_method_signature_nrr = ensure_special_method_signatures(prototype,
                 object_type_symbol->type_id,
                 method_identifier_id,
                 parameter_type_ids.size());
-            if (operator_signature_nrr.poisoned) {
+            if (special_method_signature_nrr.poisoned) {
                 prototype->node_kind = ASTNodeKind::Poison;
                 return {.poisoned = true};
             }
@@ -290,13 +290,13 @@ namespace kepler {
     }
 
     // clang-format off
-    NameResolutionResult NameResolutionPass::ensure_operator_signatures(Prototype* prototype,
+    NameResolutionResult NameResolutionPass::ensure_special_method_signatures(Prototype* prototype,
         TypeId object_type_id,
         StringId method_identifier_id,
         uint32_t parameter_count) const
     {
         // clang-format on
-        // Make sure that the signature of the prototype is correct if it's an operator or a cast
+        // Make sure that the signature of the prototype is correct if it's a special method (operator or cast)
         // We do this here even though it has something to do with typechecking because that way
         // we don't even create the prototype symbol, which means that it will never show as the result of a search,
         // which will result in better performance
@@ -305,6 +305,7 @@ namespace kepler {
         KPL_ASSERT_THAT(prototype->node_kind != ASTNodeKind::Poison);
         KPL_ASSERT_THAT(object_type_id != TypeId::invalid());
         KPL_ASSERT_THAT(method_identifier_id != StringId::invalid());
+        // Ensure cast signature
         if (method_identifier_id == StringPool::get().store("__cast") && prototype->return_type_id != object_type_id) {
             const std::string message = std::format("Type mismatch: A cast must return the type it's defined for (expected '{}', got '{}')",
                 *type_table.lookup(object_type_id),
@@ -314,6 +315,7 @@ namespace kepler {
             return {.poisoned = true};
         }
 
+        // Ensure operator signatures
         const OperatorSignatureData actual_signature{
             .return_type_id = prototype->return_type_id,
             .identifier_id = method_identifier_id,

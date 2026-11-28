@@ -25,6 +25,12 @@
 
 namespace kepler {
 
+    enum class SpecialMethodKind {
+        None,
+        Operator,
+        Cast,
+    };
+
     class SymbolTable {
     public:
         SymbolTable(TypeTable& type_table);
@@ -81,7 +87,7 @@ namespace kepler {
             bool is_recursive_search);
         Module* find_submodule(Module* parent_module, const IdentifierPath& module_path);
         Module* get_root_module();
-        bool is_operator_method(StringId prototype_identifier_id) const;
+        SpecialMethodKind get_special_method_kind(StringId prototype_identifier_id) const;
     };
 
 }
