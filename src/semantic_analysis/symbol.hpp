@@ -66,6 +66,7 @@ namespace kepler {
         }
     };
 
+    // TODO (improvement): Maybe store prototype signature in symbol
     struct PrototypeSymbol : Symbol {
         bool is_variadic = false;
         std::vector<TypeId> parameter_type_ids;

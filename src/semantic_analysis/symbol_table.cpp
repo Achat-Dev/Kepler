@@ -239,25 +239,50 @@ namespace kepler {
         Module& module = modules[module_id.value];
         KPL_ASSERT_THAT(module.current_scope_id.value < scopes.size(), "Scope count: {}, received id: {}", scopes.size(), module.current_scope_id.value);
         KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Prototypes can only be defined on the top level
-        if (type_symbol_id != SymbolId::invalid() && is_operator_method(identifier_id)) {
+        if (type_symbol_id != SymbolId::invalid()) {
             const TypeSymbol* type_symbol = static_cast<const TypeSymbol*>(lookup(type_symbol_id));
-            for (SymbolId method_symbol_id : type_symbol->method_symbol_ids) {
-                const PrototypeSymbol* method_symbol = static_cast<const PrototypeSymbol*>(lookup(method_symbol_id));
-                if (method_symbol->identifier_id == identifier_id && method_symbol->parameter_type_ids == parameter_type_ids) {
-                    const Module* method_module = lookup(method_symbol->module_id);
-                    // This isn't the best diagnostic message because the module will change depending on which file is compiled first
-                    // It would be ideal to list all available candidates, however,
-                    // since the user can implement an operator n times it would be difficult to create a single list of all candidates
-                    return std::unexpected(Diagnostic{
-                        .code = DiagnosticCode::SymbolAlreadyExists,
-                        .message = std::format("Operator with signature '{}' is already implemented for type '{}' in module '{}'",
-                            get_prototype_signature(identifier_id, parameter_type_ids, is_variadic, type_table),
-                            StringPool::get().lookup(identifier_id),
-                            StringPool::get().lookup(method_module->full_identifier_id)),
-                    });
+            // TODO (fix): This should probably also include casts, but they need separate diagnostics because they aren't operators
+            if (is_operator_method(identifier_id)) {
+                // Check if operator is already implemented
+                for (SymbolId method_symbol_id : type_symbol->method_symbol_ids) {
+                    const PrototypeSymbol* method_symbol = static_cast<const PrototypeSymbol*>(lookup(method_symbol_id));
+                    if (method_symbol->identifier_id == identifier_id && method_symbol->parameter_type_ids == parameter_type_ids) {
+                        const Module* method_module = lookup(method_symbol->module_id);
+                        // This isn't the best diagnostic message because the module will change depending on which file is compiled first
+                        // It would be ideal to list all available candidates, however,
+                        // since the user can implement an operator n times it would be difficult to create a single list of all candidates
+                        return std::unexpected(Diagnostic{
+                            .code = DiagnosticCode::SymbolAlreadyExists,
+                            .message = std::format("Operator with signature '{}' is already implemented for type '{}' (first encountered implementation is in module '{}')",
+                                get_prototype_signature(identifier_id, parameter_type_ids, is_variadic, type_table),
+                                StringPool::get().lookup(type_symbol->identifier_id),
+                                StringPool::get().lookup(method_module->full_identifier_id)),
+                        });
+                    }
+                }
+
+                // Ensure that operator has the same linkage kind as the type
+                if (linkage_kind != LinkageKind::External && type_symbol->linkage_kind != linkage_kind) {
+                    std::string message;
+                    if (linkage_kind == LinkageKind::Internal) {
+                        message = std::format("Operator method needs to be exported because its type ('{}') is exported",
+                            StringPool::get().lookup(type_symbol->identifier_id));
+                    } else {
+                        message = std::format("Operator method cannot be exported because its type ('{}') isn't exported",
+                            StringPool::get().lookup(type_symbol->identifier_id));
+                    }
+                    return std::unexpected(Diagnostic{DiagnosticCode::MismatchingLinkageKind, std::move(message)});
+                }
+            } else {
+                // Ensure that methods aren't exported when the type isn't exported
+                if (linkage_kind == LinkageKind::Export && type_symbol->linkage_kind == LinkageKind::Internal) {
+                    const std::string message = std::format("Method cannot be exported because its type ('{}') isn't exported",
+                        StringPool::get().lookup(type_symbol->identifier_id));
+                    return std::unexpected(Diagnostic{DiagnosticCode::MismatchingLinkageKind, std::move(message)});
                 }
             }
         } else {
+            // Check if prototype already exists
             const auto found_symbol = find_symbol_of_kind(module_id, identifier_id, SymbolKind::All, false, false, true);
             KPL_ASSERT_THAT(found_symbol.has_value());
             const std::vector<Symbol*> existing_symbols = found_symbol.value();
@@ -279,18 +304,6 @@ namespace kepler {
                         return std::unexpected(Diagnostic{.code = DiagnosticCode::SymbolAlreadyExists, .message = std::move(message)});
                     }
                 }
-            }
-        }
-
-        if (type_symbol_id != SymbolId::invalid()) {
-            const Symbol* type_symbol = lookup(type_symbol_id);
-            // Ensure that the method has the same linkage as the object type
-            if (linkage_kind != LinkageKind::External && type_symbol->linkage_kind != linkage_kind) {
-                const std::string message = std::format("Methods need to have the same linkage kind as their types. Linkage of type '{}' is '{}', method linkage is '{}'",
-                    *type_table.lookup(type_symbol->type_id),
-                    type_symbol->linkage_kind,
-                    linkage_kind);
-                return std::unexpected(Diagnostic{DiagnosticCode::MismatchingLinkageKind, std::move(message)});
             }
         }
 
