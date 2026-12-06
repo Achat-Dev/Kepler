@@ -61,7 +61,7 @@ namespace kepler {
         if (is_imported_module) {
             // TODO (improvement): Maybe create a special diagnostic if a fitting symbol is found but it is not exported
             // (That diagnostic shouldn't be displayed immediately, but only when no fitting symbol is found in all imported modules)
-            if (symbol->linkage_kind == LinkageKind::Export) {
+            if (is_export_linkage_kind(symbol->linkage_kind)) {
                 return std::vector<Symbol*>{symbol};
             } else {
                 return std::vector<Symbol*>{};
@@ -84,7 +84,7 @@ namespace kepler {
             if (is_imported_module) {
                 // TODO (improvement): Maybe create a special diagnostic if a fitting symbol is found but it is not exported
                 // (That diagnostic shouldn't be displayed immediately, but only when no fitting symbol is found in all imported modules)
-                if (symbol->linkage_kind == LinkageKind::Export) {
+                if (is_export_linkage_kind(symbol->linkage_kind)) {
                     result.push_back(symbol);
                 }
             } else {
@@ -241,10 +241,11 @@ namespace kepler {
         KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Prototypes can only be defined on the top level
         if (type_symbol_id != SymbolId::invalid()) {
             const TypeSymbol* type_symbol = static_cast<const TypeSymbol*>(lookup(type_symbol_id));
+            KPL_ASSERT_THAT(!is_extern_linkage_kind(type_symbol->linkage_kind));
             const SpecialMethodKind special_method_kind = get_special_method_kind(identifier_id);
             if (special_method_kind == SpecialMethodKind::None) {
                 // Ensure that methods aren't exported when the type isn't exported
-                if (linkage_kind == LinkageKind::Export && type_symbol->linkage_kind == LinkageKind::Internal) {
+                if (is_export_linkage_kind(linkage_kind) && !is_export_linkage_kind(type_symbol->linkage_kind)) {
                     const std::string message = std::format("Method cannot be exported because its type ('{}') isn't exported",
                         StringPool::get().lookup(type_symbol->identifier_id));
                     return std::unexpected(Diagnostic{DiagnosticCode::MismatchingLinkageKind, std::move(message)});
@@ -270,14 +271,15 @@ namespace kepler {
                 }
 
                 // Ensure that special method has the same linkage kind as the type
-                if (linkage_kind != LinkageKind::External && type_symbol->linkage_kind != linkage_kind) {
+                const bool is_export_linkage = is_export_linkage_kind(linkage_kind);
+                if (is_export_linkage != is_export_linkage_kind(type_symbol->linkage_kind)) {
                     std::string message;
-                    if (linkage_kind == LinkageKind::Internal) {
-                        message = std::format("{} needs to be exported because its type ('{}') is exported",
+                    if (is_export_linkage) {
+                        message = std::format("{} cannot be exported because its type ('{}') isn't exported",
                             special_method_kind == SpecialMethodKind::Cast ? "Cast" : "Operator",
                             StringPool::get().lookup(type_symbol->identifier_id));
                     } else {
-                        message = std::format("{} cannot be exported because its type ('{}') isn't exported",
+                        message = std::format("{} needs to be exported because its type ('{}') is exported",
                             special_method_kind == SpecialMethodKind::Cast ? "Cast" : "Operator",
                             StringPool::get().lookup(type_symbol->identifier_id));
                     }
@@ -558,7 +560,7 @@ namespace kepler {
         KPL_ASSERT_THAT(module_id.value < modules.size(), "Module count: {}, received id: {}", modules.size(), module_id.value);
         KPL_ASSERT_THAT(symbol_id.value < symbols.size(), "Symbol count: {}, received id: {}", symbols.size(), symbol_id.value);
         const Symbol* symbol = symbols[symbol_id.value];
-        if (symbol->module_id != module_id && symbol->linkage_kind != LinkageKind::Export) {
+        if (symbol->module_id != module_id && !is_export_linkage_kind(symbol->linkage_kind)) {
             return false;
         }
         if (symbol->module_id == get_global_module()->id) {
@@ -597,7 +599,7 @@ namespace kepler {
             const Scope& imported_module_scope = scopes[imported_module.scope_ids.begin()->value];
             for (const auto& [identifier_id, scope_entry] : imported_module_scope.contained_symbols) {
                 const bool result = std::visit(scope_entry_visit_handler, scope_entry);
-                if (result && symbol->linkage_kind == LinkageKind::Export) {
+                if (result && is_export_linkage_kind(symbol->linkage_kind)) {
                     return true;
                 }
             }

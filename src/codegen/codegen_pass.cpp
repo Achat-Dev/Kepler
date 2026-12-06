@@ -300,7 +300,7 @@ namespace kepler {
                     "'main' method is already defined and can only be defined once",
                     prototype->identifier_source_location);
             }
-            linkage_kind = LinkageKind::External;
+            linkage_kind = LinkageKind::Extern;
             main_method_found = true;
         } else {
             // Only mangle name if it's not an extern

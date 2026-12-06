@@ -81,13 +81,15 @@ namespace kepler {
             case DiagnosticCode::MemberAlreadyExists:
             case DiagnosticCode::InvalidMemberAccess:
             case DiagnosticCode::AmbiguousObjectInitializer:
+            // Operator stuff
+            case DiagnosticCode::MismatchingOperatorParameterCount:
+            case DiagnosticCode::NoOperatorImplementation:
+            case DiagnosticCode::MultipleOperatorImplementations:
             // Miscalleneous
             case DiagnosticCode::IntegerLiteralOutOfBounds:
             case DiagnosticCode::MultipleMainMethods:
             case DiagnosticCode::MismatchingLinkageKind:
-            case DiagnosticCode::MismatchingOperatorParameterCount:
-            case DiagnosticCode::NoOperatorImplementation:
-            case DiagnosticCode::MultipleOperatorImplementations:
+            case DiagnosticCode::InvalidVariadic:
                 return DiagnosticSeverity::Error;
 
             case DiagnosticCode::Unsupported:

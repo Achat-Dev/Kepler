@@ -254,6 +254,15 @@ namespace kepler {
             parameter_type_identifier_ids.push_back(parameter_data.type_identifier_id);
         }
 
+        // Ensure that variadic is only used in extern functions
+        if (prototype->is_variadic && !is_extern_linkage_kind(linkage_kind)) {
+            diagnostic_sink.report(DiagnosticCode::InvalidVariadic,
+                "Only functions that are declared as 'extern' can be variadic",
+                prototype->variadic_source_location);
+            prototype->node_kind = ASTNodeKind::Poison;
+            return {.poisoned = true};
+        }
+
         // Ensure that the method signature is correct if it's a special method
         if (object_type_symbol != nullptr && method_identifier_id != StringId::invalid()) {
             const NameResolutionResult special_method_signature_nrr = ensure_special_method_signatures(prototype,

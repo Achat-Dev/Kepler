@@ -45,9 +45,10 @@ namespace kepler {
     };
 
     enum class LinkageKind {
-        Internal,
-        External,
+        Intern,
+        Extern,
         Export,
+        ExportExtern,
     };
 
     struct ASTNode {
@@ -73,6 +74,8 @@ namespace kepler {
     };
 
     llvm::Function::LinkageTypes get_llvm_linkage_kind(LinkageKind linkage_kind);
+    bool is_extern_linkage_kind(LinkageKind linkage_kind);
+    bool is_export_linkage_kind(LinkageKind linkage_kind);
 
 }
 
@@ -134,11 +137,12 @@ template <>
 struct std::formatter<kepler::LinkageKind> : std::formatter<std::string> {
     auto format(const kepler::LinkageKind& linkage_kind, std::format_context& ctx) const {
         switch (linkage_kind) {
-            case kepler::LinkageKind::Internal:
+            case kepler::LinkageKind::Intern:
                 return std::formatter<std::string>::format("Internal", ctx);
-            case kepler::LinkageKind::External:
+            case kepler::LinkageKind::Extern:
                 return std::formatter<std::string>::format("External", ctx);
             case kepler::LinkageKind::Export:
+            case kepler::LinkageKind::ExportExtern:
                 return std::formatter<std::string>::format("Export (external)", ctx);
         }
 

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Changed
 
 - Functions can no longer be shadowed by a variable inside of a function
+- Only functions declared as `extern` can be variadic
 - Improved diagnostic messages for input file reading
 - Improved diagnostic messages for ambiguous symbol
 - Improved diagnostic messages for missing return statements

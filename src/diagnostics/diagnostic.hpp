@@ -76,6 +76,10 @@ namespace kepler {
         MemberAlreadyExists,
         InvalidMemberAccess,
         AmbiguousObjectInitializer,
+        // Operator stuff
+        MismatchingOperatorParameterCount,
+        NoOperatorImplementation,
+        MultipleOperatorImplementations,
         // Miscellaneous
         UnreachableCode,
         MissingReturn,
@@ -83,9 +87,7 @@ namespace kepler {
         IntegerLiteralOutOfBounds,
         MultipleMainMethods,
         MismatchingLinkageKind,
-        MismatchingOperatorParameterCount,
-        NoOperatorImplementation,
-        MultipleOperatorImplementations,
+        InvalidVariadic,
 
         // -- Unsupported --
         Unsupported = 999,

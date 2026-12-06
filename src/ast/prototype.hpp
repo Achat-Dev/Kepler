@@ -42,19 +42,22 @@ namespace kepler {
         std::vector<ParameterData> parameter_data;
         bool is_variadic;
         SourceLocation identifier_source_location;
+        SourceLocation variadic_source_location;
 
         Prototype(StringId return_type_identifier_id,
             PrototypeIdentifier identifier,
             std::vector<ParameterData> parameter_data,
             bool is_variadic,
             SourceLocation type_source_location,
-            SourceLocation identifier_source_location)
+            SourceLocation identifier_source_location,
+            SourceLocation variadic_source_location)
             : ASTNode(ASTNodeKind::Prototype, std::move(type_source_location)),
               identifier_source_location(std::move(identifier_source_location)),
               return_type_identifier_id(return_type_identifier_id),
               identifier(std::move(identifier)),
               parameter_data(std::move(parameter_data)),
-              is_variadic(is_variadic) {}
+              is_variadic(is_variadic),
+              variadic_source_location(std::move(variadic_source_location)) {}
     };
 
     StringId get_prototype_identifier_id(const Prototype* prototype);

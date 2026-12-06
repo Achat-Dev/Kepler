@@ -59,7 +59,7 @@ namespace kepler {
 
     struct VariableSymbol : Symbol {
         VariableSymbol(SymbolId symbol_id, ModuleId module_id, ScopeId scope_id, TypeId type_id, StringId identifier_id)
-            : Symbol(symbol_id, module_id, scope_id, type_id, identifier_id, LinkageKind::Internal, false) {}
+            : Symbol(symbol_id, module_id, scope_id, type_id, identifier_id, LinkageKind::Intern, false) {}
 
         constexpr SymbolKind get_symbol_kind() const override {
             return SymbolKind::Variable;
@@ -95,7 +95,9 @@ namespace kepler {
         std::vector<SymbolId> method_symbol_ids;
 
         TypeSymbol(SymbolId symbol_id, ModuleId module_id, ScopeId scope_id, StringId identifier_id, LinkageKind linkage_kind, bool is_builtin)
-            : Symbol(symbol_id, module_id, scope_id, TypeId::invalid(), identifier_id, linkage_kind, is_builtin) {}
+            : Symbol(symbol_id, module_id, scope_id, TypeId::invalid(), identifier_id, linkage_kind, is_builtin) {
+            KPL_ASSERT_THAT(!is_extern_linkage_kind(linkage_kind));
+        }
 
         constexpr SymbolKind get_symbol_kind() const override {
             return SymbolKind::Type;

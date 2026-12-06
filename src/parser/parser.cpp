@@ -72,7 +72,7 @@ namespace kepler {
                 case TokenKind::Extern: {
                     SourceLocation linkage_source_location = current_token->source_location;
                     linkage_source_location.size = 1;
-                    Extern* ast_node = parse_extern(LinkageKind::External, std::move(linkage_source_location));
+                    Extern* ast_node = parse_extern(LinkageKind::Extern, std::move(linkage_source_location));
                     if (ast_node) {
                         ast.top_level_nodes.push_back(ast_node);
                     }
@@ -81,7 +81,7 @@ namespace kepler {
                 case TokenKind::Struct: {
                     SourceLocation linkage_source_location = current_token->source_location;
                     linkage_source_location.size = 1;
-                    Struct* ast_node = parse_struct(LinkageKind::Internal, std::move(linkage_source_location));
+                    Struct* ast_node = parse_struct(LinkageKind::Intern, std::move(linkage_source_location));
                     if (ast_node) {
                         ast.struct_nodes.push_back(ast_node);
                     }
@@ -90,7 +90,7 @@ namespace kepler {
                 case TokenKind::Identifier: {
                     SourceLocation linkage_source_location = current_token->source_location;
                     linkage_source_location.size = 1;
-                    ExportableNode* ast_node = parse_top_level_identifier(LinkageKind::Internal, std::move(linkage_source_location));
+                    ExportableNode* ast_node = parse_top_level_identifier(LinkageKind::Intern, std::move(linkage_source_location));
                     if (ast_node) {
                         ast.top_level_nodes.push_back(ast_node);
                     }

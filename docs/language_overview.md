@@ -57,15 +57,7 @@ A variadic function (a function that can take a variable number of arguments of 
 extern void printf(string s, ...)
 ```
 
-There is currently no way to access the variadic arguments inside of the function.
-The feature is mostly there to be able to call some `C` functions like `printf`
-
-```
-# This is legal syntax and the function can be called, but there isn't really a point
-void foo(i32x, ...)
-  # No way to access the values of '...'
-end
-```
+Only `extern` functions can be variadic because the feature is currently only there to be able to call `C` functions like `printf`.
 
 ## 1.3 Function overloading
 

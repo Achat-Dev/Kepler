@@ -87,7 +87,7 @@ namespace kepler {
         next_token(true); // eat 'export'
         switch (current_token->token_kind) {
             case TokenKind::Extern:
-                return parse_extern(LinkageKind::Export, source_location);
+                return parse_extern(LinkageKind::ExportExtern, source_location);
                 break;
             case TokenKind::Struct:
                 return parse_struct(LinkageKind::Export, source_location);
@@ -223,7 +223,9 @@ namespace kepler {
         }
 
         // Check for variadic function
+        SourceLocation variadic_source_location;
         if (current_token->token_kind == TokenKind::Variadic) {
+            variadic_source_location = current_token->source_location;
             next_token(true); // eat '...'
             is_variadic = true;
         }
@@ -246,7 +248,8 @@ namespace kepler {
             std::move(parameter_data),
             is_variadic,
             type_source_location,
-            std::move(identifier_source_location));
+            std::move(identifier_source_location),
+            std::move(variadic_source_location));
     }
 
     Struct* Parser::parse_struct(LinkageKind linkage_kind, SourceLocation linkage_source_location) {
