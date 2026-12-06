@@ -636,23 +636,36 @@ namespace kepler {
         if (!matching_prototype_symbol_id.has_value()) {
             const Diagnostic& diagnostic = matching_prototype_symbol_id.error();
             if (diagnostic.code == DiagnosticCode::NoMatchingSymbolCandidates) {
-                std::vector<Symbol*> candidate_symbols;
-                candidate_symbols.reserve(expression->candidate_symbol_ids.size());
-                for (SymbolId candidate_symbol_id : expression->candidate_symbol_ids) {
-                    KPL_ASSERT_THAT(candidate_symbol_id != SymbolId::invalid());
-                    candidate_symbols.push_back(symbol_table.lookup(candidate_symbol_id));
-                }
-                const StringId identifier_id = StringPool::get().store(get_full_identifier_from_path(expression->identifier_path));
-                std::string message = std::format("No matching overload for function '{}'",
-                    get_prototype_signature(identifier_id, argument_type_ids, false, type_table));
-                const bool is_fully_qualified_call = !expression->module_path.identifier_parts.empty();
-                if (is_fully_qualified_call) {
-                    message += " in module '" + get_full_identifier_from_path(expression->module_path) + '\'';
-                }
-                message += " found";
-                if (!candidate_symbols.empty()) {
-                    message += ". Available candidates are:\n";
-                    message += get_candidate_symbol_diagnostic_list(candidate_symbols, !is_fully_qualified_call, false, module_id, symbol_table, type_table);
+                std::string message;
+                if (expression->cast_data.is_cast) {
+                    // No matching cast
+                    const StringId identifier_id = StringPool::get().store(get_full_identifier_from_path(expression->identifier_path) + ".__cast");
+                    message = std::format("No implementation of cast '{}'", get_prototype_signature(identifier_id, argument_type_ids, false, type_table));
+                } else {
+                    // No matching function
+                    const StringId identifier_id = StringPool::get().store(get_full_identifier_from_path(expression->identifier_path));
+                    message = std::format("No matching overload for function '{}'",
+                        get_prototype_signature(identifier_id, argument_type_ids, false, type_table));
+                    const bool is_fully_qualified_call = !expression->module_path.identifier_parts.empty();
+                    if (is_fully_qualified_call) {
+                        message += " in module '" + get_full_identifier_from_path(expression->module_path) + '\'';
+                    }
+                    message += " found";
+                    if (!candidate_symbol_ids.empty()) {
+                        std::vector<Symbol*> candidate_symbols;
+                        candidate_symbols.reserve(candidate_symbol_ids.size());
+                        for (SymbolId candidate_symbol_id : candidate_symbol_ids) {
+                            KPL_ASSERT_THAT(candidate_symbol_id != SymbolId::invalid());
+                            candidate_symbols.push_back(symbol_table.lookup(candidate_symbol_id));
+                        }
+                        message += ". Available candidates are:\n";
+                        message += get_candidate_symbol_diagnostic_list(candidate_symbols,
+                            !is_fully_qualified_call,
+                            false,
+                            module_id,
+                            symbol_table,
+                            type_table);
+                    }
                 }
                 diagnostic_sink.report(diagnostic.code, std::move(message), expression->source_location);
             } else if (diagnostic.code == DiagnosticCode::MultipleMatchingSymbolCandidates) {
@@ -674,7 +687,6 @@ namespace kepler {
 
         set_matching_call_candidate(expression, matching_prototype_symbol_id.value(), argument_type_ids);
         const Symbol* matching_prototype_symbol = symbol_table.lookup(matching_prototype_symbol_id.value());
-
         return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = matching_prototype_symbol->type_id};
     }
 
