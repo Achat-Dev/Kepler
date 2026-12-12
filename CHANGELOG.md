@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 - Functions can no longer be shadowed by a variable inside of a function
 - Only functions declared as `extern` can be variadic
+- Diagnostic messages for cmd options (unknown option, missing value, etc.) are now collected instead of terminating the program after the first one
 - Improved diagnostic messages for input file reading
 - Improved diagnostic messages for ambiguous symbol
 - Improved diagnostic messages for missing return statements
@@ -28,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Fixed
 
 - Crashes because of missing error handling for function calls with mismatching argument counts
+- Unexpected errors when encountering a duplicate input file
 - Topmost parent module not being imported implicitely (e. g. module `foo::bar::baz` would previously only import `foo::bar` implicitely and not `foo`)
 - Function calls with explicit module paths not searching submodules of own module
 - Wrong "Unknown module '...'" diagnostic when an unknown function was called with a fully qualified module path (e. g. `foo::bar::baz()` would report "Unknown module 'foo::bar'" if `baz()` didn't exist in the module")

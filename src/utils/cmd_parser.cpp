@@ -21,6 +21,7 @@
 #include <format>
 #include <sstream>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -34,13 +35,25 @@
 
 namespace kepler {
 
-    std::expected<void, Diagnostic> CmdParser::parse(int argc, char** argv) {
+    void CmdParseResult::update_highest_severity(DiagnosticCode diagnostic_code) {
+        const DiagnosticSeverity diagnostic_severity = get_diagnostic_severity(diagnostic_code);
+        if (diagnostic_severity > highest_diagnostic_severity) {
+            highest_diagnostic_severity = diagnostic_severity;
+        }
+    }
+
+    bool CmdParseResult::contains_errors() const {
+        return highest_diagnostic_severity >= DiagnosticSeverity::Error;
+    }
+
+    CmdParseResult CmdParser::parse(int argc, char** argv) {
         if (argc == 1) {
             // No option given, so just set the help option to true if it exists
             const StringId help_id = StringPool::get().store("help");
             CmdOption* help_option = find_option(help_id);
             if (help_option != nullptr) {
-                return help_option->set_value({"true"}, help_option, 0);
+                const auto set_result = help_option->set_value({"true"}, help_option, 0);
+                KPL_ASSERT_THAT(set_result.has_value());
             }
             return {};
         }
@@ -51,6 +64,7 @@ namespace kepler {
         }
 
         // Parse args
+        CmdParseResult parse_result;
         int index = 1; // 1 because the first arg is the program name
         while (index < argc) {
             const std::string arg(argv[index]);
@@ -63,45 +77,68 @@ namespace kepler {
                 option = find_option(arg[1]);
             }
             if (option == nullptr) {
-                return std::unexpected(Diagnostic{
-                    .code = DiagnosticCode::UnknownCmdOption,
-                    .message = std::format("Unknown cmd option '{}'\n{}", arg, get_arg_string_with_highlighted_error({index})),
+                const DiagnosticCode diagnostic_code = DiagnosticCode::UnknownCmdOption;
+                parse_result.update_highest_severity(diagnostic_code);
+                parse_result.diagnostics.push_back(Diagnostic{
+                    .code = diagnostic_code,
+                    .message = std::format("Unknown cmd option '{}'\n{}", arg, get_arg_string_with_highlighted_error({index}, diagnostic_code)),
                 });
+                recover(argc, argv, index);
+                continue;
             }
 
             // Check if option was already used
             if (option->original_arg_index != -1) {
-                return std::unexpected(Diagnostic{
-                    .code = DiagnosticCode::CmdOptionUsedTooOften,
+                const DiagnosticCode diagnostic_code = DiagnosticCode::CmdOptionUsedTooOften;
+                parse_result.update_highest_severity(diagnostic_code);
+                parse_result.diagnostics.push_back(Diagnostic{
+                    .code = diagnostic_code,
                     .message = std::format("Cmd option '-{}/--{}' can only be used once\n{}",
                         option->short_name,
                         StringPool::get().lookup(option->long_name_id),
-                        get_arg_string_with_highlighted_error({option->original_arg_index, index})),
+                        get_arg_string_with_highlighted_error({option->original_arg_index, index}, diagnostic_code)),
                 });
+                recover(argc, argv, index);
+                continue;
             }
             option->original_arg_index = index;
 
             // Set the option value
-            std::expected<void, Diagnostic> parse_result = {};
             switch (option->value_kind) {
-                case CmdOptionValueKind::NoValue:
-                    parse_result = parse_no_value_option(option, argc, argv, index);
+                case CmdOptionValueKind::NoValue: {
+                    const auto option_parse_result = parse_no_value_option(option, argc, argv, index);
+                    if (!option_parse_result.has_value()) {
+                        const Diagnostic& diagnostic = option_parse_result.error();
+                        parse_result.update_highest_severity(diagnostic.code);
+                        parse_result.diagnostics.push_back(std::move(diagnostic));
+                    }
                     break;
-                case CmdOptionValueKind::OneValue:
-                    parse_result = parse_one_value_option(option, argc, argv, index);
+                }
+                case CmdOptionValueKind::OneValue: {
+                    const auto option_parse_result = parse_one_value_option(option, argc, argv, index);
+                    if (!option_parse_result.has_value()) {
+                        const Diagnostic& diagnostic = option_parse_result.error();
+                        parse_result.update_highest_severity(diagnostic.code);
+                        parse_result.diagnostics.push_back(std::move(diagnostic));
+                    }
                     break;
-                case CmdOptionValueKind::List:
-                    parse_result = parse_list_option(option, argc, argv, index);
+                }
+                case CmdOptionValueKind::List: {
+                    const auto option_parse_result = parse_list_option(option, argc, argv, index);
+                    if (!option_parse_result.has_value()) {
+                        for (const Diagnostic& diagnostic : option_parse_result.error()) {
+                            parse_result.update_highest_severity(diagnostic.code);
+                        }
+                        parse_result.diagnostics.append_range(std::move(option_parse_result.error()));
+                    }
                     break;
-            }
-            if (!parse_result) {
-                return std::unexpected(parse_result.error());
+                }
             }
 
             index += 1;
         }
 
-        return {};
+        return parse_result;
     }
 
     std::string CmdParser::get_help() const {
@@ -150,6 +187,7 @@ namespace kepler {
         return result;
     }
 
+    // TODO (improvement): Performance can be improved by using dictionaries
     CmdOption* CmdParser::find_option(char short_name) {
         for (CmdOption& option : options) {
             if (option.short_name == short_name) {
@@ -168,22 +206,37 @@ namespace kepler {
         return nullptr;
     }
 
+    void CmdParser::recover(int argc, char** argv, int& index) const {
+        // Always increment the index avoid getting stuck on the current argv
+        index += 1;
+        while (index < argc) {
+            const std::string arg(argv[index]);
+            if (arg.starts_with("--") && arg.size() > 2) {
+                return;
+            } else if (arg.starts_with('-') && arg.size() == 2) {
+                return;
+            }
+            index += 1;
+        }
+    }
+
     std::expected<void, Diagnostic> CmdParser::parse_no_value_option(CmdOption* option, int argc, char** argv, int& index) {
         KPL_ASSERT_NOT_NULLPTR(option);
         KPL_ASSERT_THAT(index >= 0);
         KPL_ASSERT_THAT(index < argc);
         const auto set_result = option->set_value({"true"}, option, index);
-        if (!set_result) {
+        if (!set_result.has_value()) {
             return std::unexpected(set_result.error());
         }
         if (index < argc - 1) {
             if (argv[index + 1][0] != '-') {
+                const DiagnosticCode diagnostic_code = DiagnosticCode::InvalidCmdOptionValue;
                 return std::unexpected(Diagnostic{
-                    .code = DiagnosticCode::InvalidCmdOptionValue,
+                    .code = diagnostic_code,
                     .message = std::format("Cmd option '-{}/--{}' doesn't take a value\n{}",
                         option->short_name,
                         StringPool::get().lookup(option->long_name_id),
-                        get_arg_string_with_highlighted_error({index})),
+                        get_arg_string_with_highlighted_error({index}, diagnostic_code)),
                 });
             }
         }
@@ -195,11 +248,11 @@ namespace kepler {
         KPL_ASSERT_THAT(index >= 0);
         KPL_ASSERT_THAT(index < argc);
         const auto missing_value_result = check_for_missing_value(option, argc, argv, index);
-        if (!missing_value_result) {
+        if (!missing_value_result.has_value()) {
             return std::unexpected(missing_value_result.error());
         }
         const auto set_result = option->set_value({std::string(argv[index])}, option, index);
-        if (!set_result) {
+        if (!set_result.has_value()) {
             return std::unexpected(set_result.error());
         }
 
@@ -215,41 +268,62 @@ namespace kepler {
                     index += 1;
                 }
                 const int faulty_arg_count = faulty_arg_indices.size() - 1; // -1 because the option itself is also part of the vector
+                const DiagnosticCode diagnostic_code = DiagnosticCode::InvalidCmdOptionValue;
                 return std::unexpected(Diagnostic{
-                    .code = DiagnosticCode::InvalidCmdOptionValue,
+                    .code = diagnostic_code,
                     .message = std::format("Cmd option '-{}/--{}' only takes one value, received {} values\n{}",
                         option->short_name,
                         StringPool::get().lookup(option->long_name_id),
                         faulty_arg_count,
-                        get_arg_string_with_highlighted_error(std::move(faulty_arg_indices))),
+                        get_arg_string_with_highlighted_error(std::move(faulty_arg_indices), diagnostic_code)),
                 });
             }
         }
         return {};
     }
 
-    std::expected<void, Diagnostic> CmdParser::parse_list_option(CmdOption* option, int argc, char** argv, int& index) {
+    std::expected<void, std::vector<Diagnostic>> CmdParser::parse_list_option(CmdOption* option, int argc, char** argv, int& index) {
         KPL_ASSERT_NOT_NULLPTR(option);
         KPL_ASSERT_THAT(index >= 0);
         KPL_ASSERT_THAT(index < argc);
         const auto missing_value_result = check_for_missing_value(option, argc, argv, index);
-        if (!missing_value_result) {
-            return std::unexpected(missing_value_result.error());
+        if (!missing_value_result.has_value()) {
+            return std::unexpected(std::vector<Diagnostic>{missing_value_result.error()});
         }
 
+        std::vector<Diagnostic> diagnostics;
         std::vector<std::string> args;
+        std::unordered_set<std::string> encountered_args;
         while (index < argc) {
             if (argv[index][0] == '-') {
                 break;
             }
-            args.push_back(std::string(argv[index]));
+            const std::string arg(argv[index]);
+            if (encountered_args.contains(arg)) {
+                const DiagnosticCode diagnostic_code = DiagnosticCode::DuplicateInCmdListOption;
+                diagnostics.push_back(Diagnostic{
+                    .code = diagnostic_code,
+                    .message = std::format("Duplicate value '{}' encountered in cmd list option '-{}/--{}'. The duplicate is skipped, but consider removing it.\n{}",
+                        arg,
+                        option->short_name,
+                        StringPool::get().lookup(option->long_name_id),
+                        get_arg_string_with_highlighted_error({index}, diagnostic_code)),
+                });
+                index += 1;
+                continue;
+            }
+            args.push_back(arg);
+            encountered_args.emplace(std::move(arg));
             index += 1;
         }
         const auto set_result = option->set_value({args}, option, index);
-        if (!set_result) {
-            return std::unexpected(set_result.error());
+        if (!set_result.has_value()) {
+            diagnostics.push_back(set_result.error());
         }
         index -= 1; // Go back one because otherwise one argument will be skipped
+        if (!diagnostics.empty()) {
+            return std::unexpected(std::move(diagnostics));
+        }
         return {};
     }
 
@@ -258,29 +332,31 @@ namespace kepler {
         KPL_ASSERT_THAT(index >= 0);
         KPL_ASSERT_THAT(index < argc);
         if (index == argc - 1) {
+            const DiagnosticCode diagnostic_code = DiagnosticCode::MissingCmdOptionValue;
             return std::unexpected(Diagnostic{
-                .code = DiagnosticCode::MissingCmdOptionValue,
+                .code = diagnostic_code,
                 .message = std::format("Cmd option '-{}'/'--{}' needs a value\n{}",
                     option->short_name,
                     StringPool::get().lookup(option->long_name_id),
-                    get_arg_string_with_highlighted_error({index})),
+                    get_arg_string_with_highlighted_error({index}, diagnostic_code)),
             });
         }
 
         index += 1;
         if (argv[index][0] == '-') {
+            const DiagnosticCode diagnostic_code = DiagnosticCode::MissingCmdOptionValue;
             return std::unexpected(Diagnostic{
-                .code = DiagnosticCode::MissingCmdOptionValue,
+                .code = diagnostic_code,
                 .message = std::format("Cmd option '-{}'/'--{}' needs a value\n{}",
                     option->short_name,
                     StringPool::get().lookup(option->long_name_id),
-                    get_arg_string_with_highlighted_error({index - 1})),
+                    get_arg_string_with_highlighted_error({index - 1}, diagnostic_code)),
             });
         }
         return {};
     }
 
-    std::string CmdParser::get_arg_string_with_highlighted_error(std::vector<int> indices_to_highlight) {
+    std::string CmdParser::get_arg_string_with_highlighted_error(std::vector<int> indices_to_highlight, DiagnosticCode diagnostic_code) {
         KPL_ASSERT_THAT(!indices_to_highlight.empty());
         const std::string prefix = std::string(log::last_indented) + "Used command: ";
         std::string command = prefix + original_args[0];
@@ -291,13 +367,14 @@ namespace kepler {
                 command += ' ' + original_args[i];
                 arrows += std::string(strlen_utf8(original_args[i]) + 1, ' '); // +1 for the space
             } else {
-                const std::string severity_highlight = get_diagnostic_console_highlighting(DiagnosticSeverity::Error);
+                const DiagnosticSeverity severity = get_diagnostic_severity(diagnostic_code);
+                const std::string severity_highlight = get_diagnostic_console_highlighting(severity);
                 command += std::format(" {}{}{}", severity_highlight, original_args[i], ansi_codes::reset);
                 if (last_arrow_index == i - 1) {
                     // Both the last and this arg are errors, so also highlight the space between (that's the reson for +1)
-                    arrows += std::format("{}{}{}", severity_highlight, std::string(strlen_utf8(original_args[i]) + 1, '^'), ansi_codes::reset);
+                    arrows += std::format("{}{}{}", std::move(severity_highlight), std::string(strlen_utf8(original_args[i]) + 1, '^'), ansi_codes::reset);
                 } else {
-                    arrows += std::format(" {}{}{}", severity_highlight, std::string(strlen_utf8(original_args[i]), '^'), ansi_codes::reset);
+                    arrows += std::format(" {}{}{}", std::move(severity_highlight), std::string(strlen_utf8(original_args[i]), '^'), ansi_codes::reset);
                 }
                 last_arrow_index = i;
             }

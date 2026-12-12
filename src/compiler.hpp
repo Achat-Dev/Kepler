@@ -16,6 +16,7 @@
 #include "io/file.hpp"
 #include "semantic_analysis/symbol_table.hpp"
 #include "type_system/type_table.hpp"
+#include "utils/cmd_parser.hpp"
 #include <expected>
 #include <filesystem>
 #include <llvm/CodeGen/MachineFunction.h>
@@ -37,6 +38,8 @@ namespace kepler {
         bool version_requested = false;
         bool help_requested = false;
         std::string help;
+
+        CmdParseResult parse_result;
     };
 
     class Compiler {
@@ -44,9 +47,8 @@ namespace kepler {
         int run(int argc, char** argv) const;
 
     private:
-        // TODO (improvement): Some of these functions have a lot of long arguments
         std::expected<void, Diagnostic> do_dependencies_exist() const;
-        std::expected<CmdArgs, Diagnostic> parse_args(int argc, char** argv) const;
+        CmdArgs parse_args(int argc, char** argv) const;
 
         std::optional<std::vector<AbstractSyntaxTree>> create_asts(const std::vector<std::filesystem::path>& file_paths,
             DiagnosticSink& diagnostic_sink) const;
@@ -73,8 +75,6 @@ namespace kepler {
             const std::vector<std::filesystem::path>& additional_paths,
             OptimizationLevel optimization_level,
             const std::filesystem::path& output_path) const;
-
-        void print_diagnostic(const Diagnostic& diagnostic) const;
     };
 
 }

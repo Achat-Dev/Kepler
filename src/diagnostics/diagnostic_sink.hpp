@@ -19,6 +19,7 @@ namespace kepler {
 
     class DiagnosticSink {
     public:
+        void report(DiagnosticCode code, std::string message);
         void report(DiagnosticCode code, std::string message, SourceLocation source_location);
         void flush();
         uint32_t get_warning_count() const { return warning_count; }
@@ -30,6 +31,7 @@ namespace kepler {
         std::vector<SourceDiagnostic> diagnostics;
 
         auto find_line_info(const std::vector<LineInfo>& line_infos, uint32_t position) const;
+        void update_statistics(DiagnosticCode code);
         void print_statistics() const;
     };
 

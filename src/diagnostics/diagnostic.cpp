@@ -14,6 +14,8 @@ namespace kepler {
 
     DiagnosticSeverity get_diagnostic_severity(DiagnosticCode diagnostic_code) {
         switch (diagnostic_code) {
+            // -- Cmd options --
+            case DiagnosticCode::DuplicateInCmdListOption:
             // -- Lexer --
             case DiagnosticCode::MultilineCommentNotClosed:
             // -- Module stuff --

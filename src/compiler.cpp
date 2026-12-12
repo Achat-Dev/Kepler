@@ -69,19 +69,24 @@ extern char** environ;
 namespace kepler {
 
     int Compiler::run(int argc, char** argv) const {
+        DiagnosticSink diagnostic_sink;
         const auto dependency_result = do_dependencies_exist();
-        if (!dependency_result) {
-            print_diagnostic(dependency_result.error());
+        if (!dependency_result.has_value()) {
+            const Diagnostic& diagnostic = dependency_result.error();
+            diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message));
+            diagnostic_sink.flush();
             return EXIT_FAILURE;
         }
 
         // Parse command line arguments
-        const auto args_parse_result = parse_args(argc, argv);
-        if (!args_parse_result) {
-            print_diagnostic(args_parse_result.error());
+        const CmdArgs cmd_args = parse_args(argc, argv);
+        for (const Diagnostic& diagnostic : cmd_args.parse_result.diagnostics) {
+            diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message));
+        }
+        if (cmd_args.parse_result.contains_errors()) {
+            diagnostic_sink.flush();
             return EXIT_FAILURE;
         }
-        const CmdArgs cmd_args = *args_parse_result;
         if (cmd_args.help_requested) {
             std::println("{}", cmd_args.help);
             return EXIT_SUCCESS;
@@ -91,7 +96,6 @@ namespace kepler {
             return EXIT_SUCCESS;
         }
 
-        DiagnosticSink diagnostic_sink;
         TypeTable type_table;
         SymbolTable symbol_table(type_table);
         create_builtin_types(symbol_table, type_table);
@@ -100,16 +104,19 @@ namespace kepler {
 
         auto asts = create_asts(cmd_args.input_paths, diagnostic_sink);
         if (!asts) {
+            diagnostic_sink.flush();
             return EXIT_FAILURE;
         }
 
         llvm::TargetMachine* target_machine = create_target_machine();
         if (!target_machine) {
+            // Don't flush the diagnostic sink because creation of the target machine can only fail because of an internal error
             return EXIT_FAILURE;
         }
 
         auto llvm_modules = run_ast_passes(*asts, diagnostic_sink, symbol_table, type_table, llvm_context, target_machine, cmd_args.optimization_level);
         if (!llvm_modules) {
+            diagnostic_sink.flush();
             return EXIT_FAILURE;
         }
 
@@ -119,6 +126,7 @@ namespace kepler {
             cmd_args.optimization_level,
             cmd_args.output_path);
         if (!compilation_successul) {
+            // Don't flush the diagnostic sink because creation of the executable can only fail because of an internal error
             return EXIT_FAILURE;
         }
 
@@ -141,7 +149,7 @@ namespace kepler {
         return {};
     }
 
-    std::expected<CmdArgs, Diagnostic> Compiler::parse_args(int argc, char** argv) const {
+    CmdArgs Compiler::parse_args(int argc, char** argv) const {
         CmdArgs cmd_args;
         std::string optimization_level_string = "2";
         CmdParser cmd_parser("The compiler for the kepler programming language");
@@ -159,10 +167,7 @@ namespace kepler {
             "- z: A very specialized mode that will optimize for code size at any and all costs");
         cmd_parser.add_option(&cmd_args.version_requested, 'v', "version", "Print the compiler version");
         cmd_parser.add_option(&cmd_args.help_requested, 'h', "help", "Print help");
-        const auto parse_result = cmd_parser.parse(argc, argv);
-        if (!parse_result) {
-            return std::unexpected(parse_result.error());
-        }
+        cmd_args.parse_result = cmd_parser.parse(argc, argv);
 
         // Help
         if (cmd_args.help_requested) {
@@ -177,20 +182,26 @@ namespace kepler {
 
         // Input file
         if (cmd_args.input_paths.empty()) {
-            return std::unexpected(Diagnostic{.code = DiagnosticCode::MissingInputFile, .message = "Missing input file (-i)"});
+            const DiagnosticCode diagnostic_code = DiagnosticCode::MissingInputFile;
+            cmd_args.parse_result.update_highest_severity(diagnostic_code);
+            cmd_args.parse_result.diagnostics.push_back({.code = diagnostic_code, .message = "Missing input file (-i)"});
         } else {
             for (const std::filesystem::path& input_path : cmd_args.input_paths) {
                 const std::filesystem::path extension = input_path.extension();
                 if (extension != ".kpl") {
+                    const DiagnosticCode diagnostic_code = DiagnosticCode::WrongFileFormat;
                     const std::string message = std::format("Input file (-i) must be a '.kpl' file, received '{}'", extension.string());
-                    return std::unexpected(Diagnostic{.code = DiagnosticCode::WrongFileFormat, .message = message});
+                    cmd_args.parse_result.update_highest_severity(diagnostic_code);
+                    cmd_args.parse_result.diagnostics.push_back({.code = diagnostic_code, .message = message});
                 }
             }
         }
 
         // Output file
         if (cmd_args.output_path.empty()) {
-            return std::unexpected(Diagnostic{.code = DiagnosticCode::MissingOutputFile, .message = "Missing output file (-o)"});
+            const DiagnosticCode diagnostic_code = DiagnosticCode::MissingOutputFile;
+            cmd_args.parse_result.update_highest_severity(diagnostic_code);
+            cmd_args.parse_result.diagnostics.push_back({.code = diagnostic_code, .message = "Missing output file (-o)"});
         }
 
         // Additional files
@@ -198,8 +209,10 @@ namespace kepler {
             for (const std::filesystem::path& additional_path : cmd_args.additional_paths) {
                 const std::filesystem::path extension = additional_path.extension();
                 if (extension != ".c" && extension != ".o") {
+                    const DiagnosticCode diagnostic_code = DiagnosticCode::WrongFileFormat;
                     const std::string message = std::format("Additional files can only be '.c' and '.o' files, received '{}'", extension.string());
-                    return std::unexpected(Diagnostic{.code = DiagnosticCode::WrongFileFormat, .message = message});
+                    cmd_args.parse_result.update_highest_severity(diagnostic_code);
+                    cmd_args.parse_result.diagnostics.push_back({.code = diagnostic_code, .message = message});
                 }
             }
         }
@@ -218,8 +231,10 @@ namespace kepler {
         } else if (optimization_level_string == "z") {
             cmd_args.optimization_level = OptimizationLevel::Oz;
         } else {
+            const DiagnosticCode diagnostic_code = DiagnosticCode::UnknownOptimizationLevel;
             const std::string message = std::format("Unknown optimization level '{}', available values are 0, 1, 2, 3, s and z", optimization_level_string);
-            return std::unexpected(Diagnostic{.code = DiagnosticCode::UnknownOptimizationLevel, .message = message});
+            cmd_args.parse_result.diagnostics.push_back({.code = diagnostic_code, .message = message});
+            cmd_args.parse_result.update_highest_severity(diagnostic_code);
         }
 
         return cmd_args;
@@ -236,17 +251,18 @@ namespace kepler {
         for (const std::filesystem::path file_path : file_paths) {
             KPL_ASSERT_THAT(file_path.extension() == ".kpl", "Required extension: '.kpl', received: '{}'", file_path.extension().string());
             const auto file = FileManager::get().load(file_path);
-            if (!file) {
-                print_diagnostic(file.error());
+            if (!file.has_value()) {
+                const Diagnostic& diagnostic = file.error();
+                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message));
                 all_files_found = false;
                 continue;
             }
 
-            Tokenizer tokenizer(*file, diagnostic_sink);
+            Tokenizer tokenizer(file.value(), diagnostic_sink);
             std::vector<Token> tokens = tokenizer.tokenize();
-            Parser parser(*file, std::move(tokens), diagnostic_sink);
+            Parser parser(file.value(), std::move(tokens), diagnostic_sink);
             AbstractSyntaxTree ast = parser.parse();
-            verify_ast(ast, *file);
+            verify_ast(ast, file.value());
             asts.push_back(std::move(ast));
         }
 
@@ -285,7 +301,6 @@ namespace kepler {
         type_check_pass.run(asts);
 
         if (diagnostic_sink.get_error_count() > 0) {
-            diagnostic_sink.flush();
             return std::nullopt;
         }
 
@@ -294,21 +309,19 @@ namespace kepler {
         return_check_pass.run(asts);
 
         if (diagnostic_sink.get_error_count() > 0) {
-            diagnostic_sink.flush();
             return std::nullopt;
         }
 
         CodegenPass codegen_pass(diagnostic_sink, symbol_table, type_table, llvm_context, target_machine, optimization_level);
         auto llvm_modules = codegen_pass.run(asts);
-        if (!llvm_modules) {
+        if (!llvm_modules.has_value()) {
             return std::nullopt;
         }
 
         if (diagnostic_sink.get_error_count() > 0) {
-            diagnostic_sink.flush();
             return std::nullopt;
         }
-        return std::move(*llvm_modules);
+        return std::move(llvm_modules.value());
     }
 
     llvm::TargetMachine* Compiler::create_target_machine() const {
@@ -497,11 +510,6 @@ namespace kepler {
         log::error("I have no idea what went wrong, but something did when calling trying to link the executable");
         return false;
 #endif
-    }
-
-    void Compiler::print_diagnostic(const Diagnostic& diagnostic) const {
-        const DiagnosticSeverity severity = get_diagnostic_severity(diagnostic.code);
-        std::println("{}{}", severity, diagnostic.message);
     }
 
 }

@@ -41,6 +41,16 @@ namespace kepler {
         std::function<std::expected<void, Diagnostic>(const std::vector<std::string>&, const CmdOption*, int)> set_value;
     };
 
+    struct CmdParseResult {
+        std::vector<Diagnostic> diagnostics;
+
+        void update_highest_severity(DiagnosticCode diagnostic_code);
+        bool contains_errors() const;
+
+    private:
+        DiagnosticSeverity highest_diagnostic_severity = DiagnosticSeverity::Note;
+    };
+
     template <typename T>
     struct is_vector : std::false_type {};
 
@@ -54,7 +64,7 @@ namespace kepler {
         CmdParser(std::string program_description)
             : program_description_id(StringPool::get().store(std::move(program_description))) {}
 
-        std::expected<void, Diagnostic> parse(int argc, char** argv);
+        CmdParseResult parse(int argc, char** argv);
         std::string get_help() const;
 
         template <typename T>
@@ -93,11 +103,12 @@ namespace kepler {
 
         CmdOption* find_option(char short_name);
         CmdOption* find_option(StringId long_name_id);
+        void recover(int argc, char** argv, int& index) const;
         std::expected<void, Diagnostic> parse_no_value_option(CmdOption* option, int argc, char** argv, int& index);
         std::expected<void, Diagnostic> parse_one_value_option(CmdOption* option, int argc, char** argv, int& index);
-        std::expected<void, Diagnostic> parse_list_option(CmdOption* option, int argc, char** argv, int& index);
+        std::expected<void, std::vector<Diagnostic>> parse_list_option(CmdOption* option, int argc, char** argv, int& index);
         std::expected<void, Diagnostic> check_for_missing_value(CmdOption* option, int argc, char** argv, int& index);
-        std::string get_arg_string_with_highlighted_error(std::vector<int> indices_to_highlight);
+        std::string get_arg_string_with_highlighted_error(std::vector<int> indices_to_highlight, DiagnosticCode diagnostic_code);
         std::string get_indent_wrapped_text(const std::string& text, uint32_t width, const std::string& indent) const;
 
         template <typename T>
@@ -119,7 +130,7 @@ namespace kepler {
                 using TValueType = typename is_vector<T>::value_type;
                 for (const auto& arg : args) {
                     const auto result = parse_value<TValueType>(arg, option, value_arg_index);
-                    if (!result) {
+                    if (!result.has_value()) {
                         return std::unexpected(result.error());
                     }
                     value.push_back(*result);
@@ -127,7 +138,7 @@ namespace kepler {
             } else {
                 KPL_ASSERT_THAT(args.size() == 1);
                 const auto result = parse_value<T>(args[0], option, value_arg_index);
-                if (!result) {
+                if (!result.has_value()) {
                     return std::unexpected(result.error());
                 }
                 value = *result;
@@ -146,13 +157,14 @@ namespace kepler {
             } else if constexpr (std::is_integral_v<T> || std::is_floating_point_v<T>) {
                 T result{};
                 if (!try_parse(text, result)) {
+                    const DiagnosticCode diagnostic_code = DiagnosticCode::InvalidCmdOptionValue;
                     return std::unexpected(Diagnostic{
-                        .code = DiagnosticCode::InvalidCmdOptionValue,
+                        .code = diagnostic_code,
                         .message = std::format("Cmd option '-{}/--{}' needs an integer value, but given value '{}' is not an integer\n{}",
                             option->short_name,
                             StringPool::get().lookup(option->long_name_id),
                             text,
-                            get_arg_string_with_highlighted_error({option->original_arg_index, value_arg_index})),
+                            get_arg_string_with_highlighted_error({option->original_arg_index, value_arg_index}, diagnostic_code)),
                     });
                 }
                 return result;

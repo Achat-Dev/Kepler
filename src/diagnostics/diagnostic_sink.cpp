@@ -25,29 +25,23 @@
 #include <print>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace kepler {
 
+    void DiagnosticSink::report(DiagnosticCode code, std::string message) {
+        KPL_ASSERT_THAT(!message.empty());
+        update_statistics(code);
+        diagnostics.emplace_back(code, std::move(message), SourceLocation{});
+    }
+
     void DiagnosticSink::report(DiagnosticCode code, std::string message, SourceLocation source_location) {
+        KPL_ASSERT_THAT(!message.empty());
+        KPL_ASSERT_THAT(source_location.file_id != FileId::invalid());
         KPL_ASSERT_THAT(source_location.size > 0);
-
-        const DiagnosticSeverity severity = get_diagnostic_severity(code);
-        switch (severity) {
-            case DiagnosticSeverity::Note:
-                break;
-            case DiagnosticSeverity::Warning:
-                warning_count++;
-                break;
-            case DiagnosticSeverity::Error:
-                error_count++;
-                break;
-            case DiagnosticSeverity::Unsupported:
-                error_count++;
-                break;
-        }
-
+        update_statistics(code);
         diagnostics.emplace_back(code, std::move(message), source_location);
     }
 
@@ -73,35 +67,54 @@ namespace kepler {
             return;
         }
 
+        // Sort the diagnostics by the following rules (always ascending):
+        // 1. Severity
+        // 2. File -> diagnostics without a valid file id come first
+        // 3. Position in file
         std::sort(diagnostics.begin(), diagnostics.end(), [](const SourceDiagnostic& a, const SourceDiagnostic& b) {
+            constexpr uint32_t invalid_file_id_value = FileId::invalid().value;
             const int severity_a = static_cast<int>(get_diagnostic_severity(a.code));
             const int severity_b = static_cast<int>(get_diagnostic_severity(b.code));
-            return std::tie(a.source_location.file_id.value,
-                       severity_a,
+            return std::tuple(severity_a,
+                       a.source_location.file_id.value != invalid_file_id_value,
+                       a.source_location.file_id.value,
                        a.source_location.position) <
-                   std::tie(b.source_location.file_id.value,
-                       severity_b,
+                   std::tuple(severity_b,
+                       b.source_location.file_id.value != invalid_file_id_value,
+                       b.source_location.file_id.value,
                        b.source_location.position);
         });
 
-        File* file = FileManager::get().lookup(diagnostics[0].source_location.file_id);
-        std::vector<LineInfo> line_infos = get_line_infos(file);
+        File* file = nullptr;
+        std::unordered_map<FileId, std::vector<LineInfo>> known_line_infos;
+        std::vector<LineInfo>* line_infos;
         for (const SourceDiagnostic& diagnostic : diagnostics) {
-            if (diagnostic.source_location.file_id != file->id) {
-                file = FileManager::get().lookup(diagnostic.source_location.file_id);
-                line_infos = get_line_infos(file);
+            const FileId new_file_id = diagnostic.source_location.file_id;
+            if (new_file_id != FileId::invalid() && (file == nullptr || new_file_id != file->id)) {
+                file = FileManager::get().lookup(new_file_id);
+                const auto existing_it = known_line_infos.find(new_file_id);
+                if (existing_it == known_line_infos.end()) {
+                    const auto [emplaced_it, emplaced] = known_line_infos.emplace(new_file_id, get_line_infos(file));
+                    KPL_ASSERT_THAT(emplaced);
+                    line_infos = &emplaced_it->second;
+                } else {
+                    line_infos = &existing_it->second;
+                }
             }
 
-            // Print diagnsotic
+            // Print diagnostic
             const DiagnosticSeverity severity = get_diagnostic_severity(diagnostic.code);
             std::println("{}{}", severity, diagnostic.message);
+            if (new_file_id == FileId::invalid()) {
+                continue;
+            }
             std::println("{}In '{}'", log::indented, file->path.string());
 
             // Print lines
             const std::string highlight_styling = get_diagnostic_console_highlighting(severity);
             const uint32_t diagnostic_end_position = diagnostic.source_location.position + diagnostic.source_location.size;
-            auto start_it = find_line_info(line_infos, diagnostic.source_location.position);
-            auto end_it = find_line_info(line_infos, diagnostic_end_position);
+            auto start_it = find_line_info(*line_infos, diagnostic.source_location.position);
+            auto end_it = find_line_info(*line_infos, diagnostic_end_position);
             const uint32_t line_number_magnitude = get_digit_count(end_it->line_number);
             auto it = start_it;
             do {
@@ -177,6 +190,23 @@ namespace kepler {
 
         print_statistics();
         diagnostics.clear();
+    }
+
+    void DiagnosticSink::update_statistics(DiagnosticCode code) {
+        const DiagnosticSeverity severity = get_diagnostic_severity(code);
+        switch (severity) {
+            case DiagnosticSeverity::Note:
+                break;
+            case DiagnosticSeverity::Warning:
+                warning_count++;
+                break;
+            case DiagnosticSeverity::Error:
+                error_count++;
+                break;
+            case DiagnosticSeverity::Unsupported:
+                error_count++;
+                break;
+        }
     }
 
     void DiagnosticSink::print_statistics() const {

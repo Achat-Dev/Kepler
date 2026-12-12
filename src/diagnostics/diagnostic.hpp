@@ -24,6 +24,7 @@ namespace kepler {
         InvalidCmdOptionValue,
         MissingCmdOptionValue,
         CmdOptionUsedTooOften,
+        DuplicateInCmdListOption,
         // Usage of the compiler
         MissingInputFile,
         MissingOutputFile,
@@ -93,6 +94,7 @@ namespace kepler {
         Unsupported = 999,
     };
 
+    // The order of these is important: higher severities need higher values
     enum class DiagnosticSeverity {
         Note,
         Warning,
