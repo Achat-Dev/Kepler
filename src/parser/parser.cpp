@@ -115,7 +115,7 @@ namespace kepler {
         }
 
         if (ast.module_statement == nullptr) {
-            const StringId fallback_identifier_id = StringPool::get().store("__file://" + file->path.string());
+            const StringId fallback_identifier_id = StringPool::get().store("__file_" + file->path.filename().string());
             // clang-format off
             ast.module_statement = ast.allocator.allocate<ModuleStatement>(IdentifierPath{
                     .identifier_parts = {{.identifier_id = fallback_identifier_id, .source_location = {}}}
