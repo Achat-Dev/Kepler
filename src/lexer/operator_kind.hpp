@@ -12,6 +12,7 @@
 #include "utils/assert.h"
 #include "utils/string_pool.hpp"
 #include <format>
+#include <optional>
 #include <string>
 
 namespace kepler {
@@ -19,6 +20,7 @@ namespace kepler {
     // TODO (improvement): Add unary operators
     // Need to check if that is worth it when more unary operators exist
     enum class OperatorKind {
+        // -- Mathematical Operators --
         Plus,
         Minus,
         Multiplication,
@@ -30,9 +32,15 @@ namespace kepler {
         NotEquals,
         LessEquals,
         GreaterEquals,
+
+        // -- Logical Operators --
+        LogicAnd,
     };
 
     StringId get_operator_identifier_id(OperatorKind operator_kind);
+    std::optional<OperatorKind> get_operator_kind_from_identifier_id(StringId method_identifier_id);
+    bool is_overridable_operator(OperatorKind operator_kind);
+    bool is_boolean_operator(OperatorKind operator_kind);
 
 }
 
@@ -62,6 +70,8 @@ struct std::formatter<kepler::OperatorKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("<=", ctx);
             case kepler::OperatorKind::GreaterEquals:
                 return std::formatter<std::string>::format(">=", ctx);
+            case kepler::OperatorKind::LogicAnd:
+                return std::formatter<std::string>::format("&&", ctx);
         }
         KPL_ASSERT_UNREACHABLE("Missing format implementation for operator kind '{}'", static_cast<int>(operator_kind));
     }

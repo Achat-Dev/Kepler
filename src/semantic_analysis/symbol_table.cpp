@@ -640,30 +640,13 @@ namespace kepler {
     }
 
     SpecialMethodKind SymbolTable::get_special_method_kind(StringId prototype_identifier_id) const {
-        const std::string& prototype_identifier = StringPool::get().lookup(prototype_identifier_id);
-        // Since this is a method (Type.Function), we need to split the identifier at the dot to get the actual function identifier
-        const size_t dot_index = prototype_identifier.find('.');
-        KPL_ASSERT_THAT(dot_index < prototype_identifier.size() - 1);
-        const std::string function_identifier = prototype_identifier.substr(dot_index + 1);
-        const StringId function_identifier_id = StringPool::get().store(function_identifier);
-        if (function_identifier_id == StringPool::get().store("__cast")) {
-            return SpecialMethodKind::Cast;
-        }
-        // clang-format off
-        else if (function_identifier_id == get_operator_identifier_id(OperatorKind::Plus)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::Minus)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::Multiplication)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::Division)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::LessThan)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::GreaterThan)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::Equals)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::NotEquals)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::LessEquals)
-            || function_identifier_id == get_operator_identifier_id(OperatorKind::GreaterEquals)
-            || function_identifier_id == StringPool::get().store("__mneg"))
-        {
-            // clang-format on
+        KPL_ASSERT_THAT(prototype_identifier_id != StringId::invalid());
+        const StringId method_identifier_id = get_method_identifier_id_of_prototype(prototype_identifier_id);
+        const auto operator_kind = get_operator_kind_from_identifier_id(method_identifier_id);
+        if (operator_kind.has_value() || method_identifier_id == StringPool::get().store("__mneg")) {
             return SpecialMethodKind::Operator;
+        } else if (method_identifier_id == StringPool::get().store("__cast")) {
+            return SpecialMethodKind::Cast;
         }
         return SpecialMethodKind::None;
     }

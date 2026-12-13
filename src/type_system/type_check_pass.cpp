@@ -64,26 +64,6 @@ namespace kepler {
         }
     }
 
-    bool TypeCheckPass::is_boolean_operator(OperatorKind operator_kind) const {
-        switch (operator_kind) {
-            case OperatorKind::Plus:
-            case OperatorKind::Minus:
-            case OperatorKind::Multiplication:
-            case OperatorKind::Division:
-            case OperatorKind::Modulo:
-                return false;
-
-            case OperatorKind::LessThan:
-            case OperatorKind::GreaterThan:
-            case OperatorKind::Equals:
-            case OperatorKind::NotEquals:
-            case OperatorKind::LessEquals:
-            case OperatorKind::GreaterEquals:
-                return true;
-        }
-        KPL_ASSERT_UNREACHABLE("Missing boolean operator check implementation for operator kind '{}'", operator_kind);
-    }
-
     bool TypeCheckPass::is_number_literal_expression(const Expression* expression) const {
         KPL_ASSERT_NOT_NULLPTR(expression);
         return expression->node_kind == ASTNodeKind::IntegerLiteralExpression || expression->node_kind == ASTNodeKind::FloatingPointLiteralExpression;

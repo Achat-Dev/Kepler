@@ -130,22 +130,25 @@ namespace kepler {
 
     int Parser::get_operator_precedence(OperatorKind operator_kind) const {
         switch (operator_kind) {
+            case OperatorKind::LogicAnd:
+                return 100;
+
             case OperatorKind::LessThan:
             case OperatorKind::GreaterThan:
             case OperatorKind::Equals:
             case OperatorKind::NotEquals:
             case OperatorKind::LessEquals:
             case OperatorKind::GreaterEquals:
-                return 10;
+                return 200;
 
             case OperatorKind::Plus:
             case OperatorKind::Minus:
-                return 20;
+                return 210;
 
             case OperatorKind::Multiplication:
             case OperatorKind::Division:
             case OperatorKind::Modulo:
-                return 30;
+                return 220;
         }
         KPL_ASSERT_UNREACHABLE("Missing binary operator precedence implementation for operator kind '{}'", static_cast<int>(operator_kind));
     }

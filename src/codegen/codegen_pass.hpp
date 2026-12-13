@@ -136,6 +136,7 @@ namespace kepler {
         llvm::Value* create_not_equals(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
         llvm::Value* create_less_equals(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
         llvm::Value* create_greater_equals(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
+        llvm::Value* create_logic_and(llvm::Value* lhs, llvm::Value* rhs);
         llvm::Value* create_cast(llvm::Value* value, const Type* original_type, const Type* target_type);
         llvm::Value* create_cast_to_bool(llvm::Value* value, const Type* original_type);
         llvm::Value* create_cast_to_f32(llvm::Value* value, const Type* original_type);

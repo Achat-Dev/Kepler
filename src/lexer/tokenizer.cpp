@@ -233,6 +233,16 @@ namespace kepler {
                     .source_location = {file->id, position - 1, 1},
                     .data = OperatorKind::Modulo,
                 };
+            case '&':
+                if (peek_next_char() == '&') {
+                    next_char();
+                    next_char();
+                    return {
+                        .token_kind = TokenKind::Operator,
+                        .source_location = {file->id, position - 2, 2},
+                        .data = OperatorKind::LogicAnd,
+                    };
+                }
             case '<':
                 next_char();
                 if (current_char == '=') {

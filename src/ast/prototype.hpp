@@ -61,6 +61,7 @@ namespace kepler {
     };
 
     StringId get_prototype_identifier_id(const Prototype* prototype);
+    StringId get_method_identifier_id_of_prototype(StringId prototype_identifier_id);
     std::string get_prototype_signature(StringId identifier_id,
         const std::vector<TypeId>& parameter_type_ids,
         bool is_variadic,

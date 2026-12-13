@@ -81,6 +81,7 @@ namespace kepler {
         MismatchingOperatorParameterCount,
         NoOperatorImplementation,
         MultipleOperatorImplementations,
+        OperatorIsNotOverridable,
         // Miscellaneous
         UnreachableCode,
         MissingReturn,

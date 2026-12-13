@@ -324,46 +324,35 @@ namespace kepler {
             return {.poisoned = true};
         }
 
-        // Ensure operator signatures
         const OperatorSignatureData actual_signature{
             .return_type_id = prototype->return_type_id,
             .identifier_id = method_identifier_id,
             .parameter_count = parameter_count,
         };
-        ensure_operator_signature(prototype,
-            {.return_type_id = object_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Plus), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = object_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Minus), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = object_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Multiplication), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = object_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Division), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = object_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Modulo), .parameter_count = 2},
-            actual_signature);
-        const TypeId bool_type_id = get_builtin_type_id(TypeKind::Bool);
-        ensure_operator_signature(prototype,
-            {.return_type_id = bool_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::LessThan), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = bool_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::GreaterThan), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = bool_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Equals), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = bool_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::NotEquals), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = bool_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::LessEquals), .parameter_count = 2},
-            actual_signature);
-        ensure_operator_signature(prototype,
-            {.return_type_id = bool_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::GreaterEquals), .parameter_count = 2},
-            actual_signature);
+
+        const auto operator_kind = get_operator_kind_from_identifier_id(method_identifier_id);
+        if (operator_kind.has_value()) {
+            // Ensure that special method is overridable
+            if (!is_overridable_operator(operator_kind.value())) {
+                const std::string message = std::format("Operator '{}' is not overridable", operator_kind.value());
+                diagnostic_sink.report(DiagnosticCode::OperatorIsNotOverridable, std::move(message), prototype->identifier_source_location);
+                return {.poisoned = false};
+            }
+
+            // Ensure operator signature
+            OperatorSignatureData expected_signature{
+                .return_type_id = object_type_id,
+                .identifier_id = get_operator_identifier_id(operator_kind.value()),
+                .parameter_count = 2,
+            };
+            if (is_boolean_operator(operator_kind.value())) {
+                expected_signature.return_type_id = get_builtin_type_id(TypeKind::Bool);
+            }
+            ensure_operator_signature(prototype, expected_signature, actual_signature);
+            return {.poisoned = prototype->node_kind == ASTNodeKind::Poison};
+        }
+
+        // Ensure operator signature for mathematical negation
         ensure_operator_signature(prototype,
             {.return_type_id = object_type_id, .identifier_id = StringPool::get().store("__mneg"), .parameter_count = 1},
             actual_signature);

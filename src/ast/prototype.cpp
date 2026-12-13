@@ -32,12 +32,21 @@ namespace kepler {
                     KPL_ASSERT_THAT(prototype_identifier.identifier_id != StringId::invalid());
                     const std::string& type_identifier = StringPool::get().lookup(prototype_identifier.type_identifier_id);
                     const std::string& identifier = StringPool::get().lookup(prototype_identifier.identifier_id);
-                    return StringPool::get().store(std::format("{}.{}", type_identifier, identifier));
+                    return StringPool::get().store(type_identifier + "." + identifier);
                 }
-                KPL_ASSERT_UNREACHABLE("Missing visit implementation for PrototypeIdentifier '{}'",
-                    typeid(prototype_identifier).name());
+                KPL_ASSERT_UNREACHABLE("Missing visit implementation for PrototypeIdentifier '{}'", typeid(prototype_identifier).name());
             },
             prototype->identifier);
+    }
+
+    StringId get_method_identifier_id_of_prototype(StringId prototype_identifier_id) {
+        KPL_ASSERT_THAT(prototype_identifier_id != StringId::invalid());
+        const std::string& prototype_identifier = StringPool::get().lookup(prototype_identifier_id);
+        // Since this is a method (Type.Function), we need to split the identifier at the dot to get the actual function identifier
+        const size_t dot_index = prototype_identifier.find('.');
+        KPL_ASSERT_THAT(dot_index < prototype_identifier.size() - 1);
+        const std::string function_identifier = prototype_identifier.substr(dot_index + 1);
+        return StringPool::get().store(function_identifier);
     }
 
     // clang-format off

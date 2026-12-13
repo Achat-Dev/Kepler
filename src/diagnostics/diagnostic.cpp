@@ -21,6 +21,8 @@ namespace kepler {
             // -- Module stuff --
             case DiagnosticCode::ImportOfSelf:
             case DiagnosticCode::RedundantImport:
+            // -- Operator stuff --
+            case DiagnosticCode::OperatorIsNotOverridable:
             // -- Miscellaneous --
             case DiagnosticCode::UnreachableCode:
             case DiagnosticCode::RedundantCast:
