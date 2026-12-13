@@ -342,6 +342,9 @@ namespace kepler {
         ensure_operator_signature(prototype,
             {.return_type_id = object_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Division), .parameter_count = 2},
             actual_signature);
+        ensure_operator_signature(prototype,
+            {.return_type_id = object_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::Modulo), .parameter_count = 2},
+            actual_signature);
         const TypeId bool_type_id = get_builtin_type_id(TypeKind::Bool);
         ensure_operator_signature(prototype,
             {.return_type_id = bool_type_id, .identifier_id = get_operator_identifier_id(OperatorKind::LessThan), .parameter_count = 2},
