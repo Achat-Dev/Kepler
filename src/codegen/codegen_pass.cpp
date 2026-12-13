@@ -751,6 +751,8 @@ namespace kepler {
                 return {.llvm_value = create_mul(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
             case OperatorKind::Division:
                 return {.llvm_value = create_div(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+            case OperatorKind::Modulo:
+                return {.llvm_value = create_mod(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
             case OperatorKind::LessThan:
                 return {.llvm_value = create_less_than(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
             case OperatorKind::GreaterThan:
@@ -990,6 +992,20 @@ namespace kepler {
             return builder.CreateFDiv(lhs, rhs);
         }
         KPL_ASSERT_UNREACHABLE("Missing create div implementation for type '{}'", *type);
+    }
+
+    llvm::Value* CodegenPass::create_mod(llvm::Value* lhs, llvm::Value* rhs, const Type* type) {
+        KPL_ASSERT_NOT_NULLPTR(lhs);
+        KPL_ASSERT_NOT_NULLPTR(rhs);
+        KPL_ASSERT_NOT_NULLPTR(type);
+        if (is_signed_integer_type(type)) {
+            return builder.CreateSRem(lhs, rhs);
+        } else if (is_unsigned_integer_type(type)) {
+            return builder.CreateURem(lhs, rhs);
+        } else if (is_floating_point_type(type)) {
+            return builder.CreateFRem(lhs, rhs);
+        }
+        KPL_ASSERT_UNREACHABLE("Missing create mod implementation for type '{}'", *type);
     }
 
     llvm::Value* CodegenPass::create_less_than(llvm::Value* lhs, llvm::Value* rhs, const Type* type) {

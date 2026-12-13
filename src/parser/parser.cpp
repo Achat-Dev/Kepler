@@ -144,6 +144,7 @@ namespace kepler {
 
             case OperatorKind::Multiplication:
             case OperatorKind::Division:
+            case OperatorKind::Modulo:
                 return 30;
         }
         KPL_ASSERT_UNREACHABLE("Missing binary operator precedence implementation for operator kind '{}'", static_cast<int>(operator_kind));

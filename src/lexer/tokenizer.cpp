@@ -226,6 +226,13 @@ namespace kepler {
                     .source_location = {file->id, position - 1, 1},
                     .data = OperatorKind::Division,
                 };
+            case '%':
+                next_char();
+                return {
+                    .token_kind = TokenKind::Operator,
+                    .source_location = {file->id, position - 1, 1},
+                    .data = OperatorKind::Modulo,
+                };
             case '<':
                 next_char();
                 if (current_char == '=') {

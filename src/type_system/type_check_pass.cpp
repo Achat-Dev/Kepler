@@ -70,6 +70,7 @@ namespace kepler {
             case OperatorKind::Minus:
             case OperatorKind::Multiplication:
             case OperatorKind::Division:
+            case OperatorKind::Modulo:
                 return false;
 
             case OperatorKind::LessThan:

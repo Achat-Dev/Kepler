@@ -129,6 +129,7 @@ namespace kepler {
         llvm::Value* create_sub(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
         llvm::Value* create_mul(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
         llvm::Value* create_div(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
+        llvm::Value* create_mod(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
         llvm::Value* create_less_than(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
         llvm::Value* create_greater_than(llvm::Value* lhs, llvm::Value* rhs, const Type* type);
         llvm::Value* create_equals(llvm::Value* lhs, llvm::Value* rhs, const Type* type);

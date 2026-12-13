@@ -23,6 +23,7 @@ namespace kepler {
         Minus,
         Multiplication,
         Division,
+        Modulo,
         LessThan,
         GreaterThan,
         Equals,
@@ -47,6 +48,8 @@ struct std::formatter<kepler::OperatorKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("*", ctx);
             case kepler::OperatorKind::Division:
                 return std::formatter<std::string>::format("/", ctx);
+            case kepler::OperatorKind::Modulo:
+                return std::formatter<std::string>::format("%", ctx);
             case kepler::OperatorKind::LessThan:
                 return std::formatter<std::string>::format("<", ctx);
             case kepler::OperatorKind::GreaterThan:
@@ -60,7 +63,6 @@ struct std::formatter<kepler::OperatorKind> : std::formatter<std::string> {
             case kepler::OperatorKind::GreaterEquals:
                 return std::formatter<std::string>::format(">=", ctx);
         }
-
         KPL_ASSERT_UNREACHABLE("Missing format implementation for operator kind '{}'", static_cast<int>(operator_kind));
     }
 };

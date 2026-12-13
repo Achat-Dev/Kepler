@@ -23,6 +23,8 @@ namespace kepler {
                 return StringPool::get().store("__mul");
             case OperatorKind::Division:
                 return StringPool::get().store("__div");
+            case OperatorKind::Modulo:
+                return StringPool::get().store("__mod");
             case OperatorKind::LessThan:
                 return StringPool::get().store("__less_than");
             case OperatorKind::GreaterThan:

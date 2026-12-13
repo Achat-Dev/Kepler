@@ -172,6 +172,8 @@ namespace kepler {
                 type_identifier_id, OperatorKind::Multiplication, symbol_table);
             create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, OperatorKind::Division, symbol_table);
+            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, OperatorKind::Modulo, symbol_table);
             const StringId mneg_identifier_id = StringPool::get().store(StringPool::get().lookup(type_identifier_id) + ".__mneg");
             const auto mneg_symbol_id = symbol_table.create_prototype(global_module_id, type_id, mneg_identifier_id,
                 LinkageKind::Export, {type_id}, {value_identifier_id}, false, type_symbol_id, true);
