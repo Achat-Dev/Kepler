@@ -13,7 +13,6 @@
 #include "diagnostics/source_location.hpp"
 #include "lexer/operator_kind.hpp"
 #include "semantic_analysis/symbol_id.hpp"
-#include "type_system/type.hpp"
 #include <utility>
 
 namespace kepler {
@@ -22,7 +21,6 @@ namespace kepler {
         OperatorKind operator_kind;
         Expression* lhs;
         Expression* rhs;
-        TypeId target_type_id;
         SymbolId method_symbol_id;
 
         BinaryExpression(OperatorKind operator_kind,

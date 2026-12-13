@@ -68,6 +68,7 @@ namespace kepler {
 
     // TODO (improvement): Maybe store prototype signature in symbol
     struct PrototypeSymbol : Symbol {
+        TypeId object_type_id;
         bool is_variadic = false;
         std::vector<TypeId> parameter_type_ids;
 
@@ -78,9 +79,11 @@ namespace kepler {
             StringId identifier_id,
             LinkageKind linkage_kind,
             std::vector<TypeId> parameter_type_ids,
+            TypeId object_type_id,
             bool is_variadic,
             bool is_builtin)
             : Symbol(symbol_id, module_id, scope_id, type_id, identifier_id, linkage_kind, is_builtin),
+              object_type_id(object_type_id),
               parameter_type_ids(std::move(parameter_type_ids)),
               is_variadic(is_variadic) {}
 

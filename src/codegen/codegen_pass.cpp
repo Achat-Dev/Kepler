@@ -726,14 +726,12 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(expression);
         KPL_ASSERT_NOT_NULLPTR(expression->lhs);
         KPL_ASSERT_NOT_NULLPTR(expression->rhs);
-        KPL_ASSERT_THAT(expression->target_type_id != TypeId::invalid());
+        KPL_ASSERT_THAT(expression->method_symbol_id != SymbolId::invalid());
         KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        if (expression->method_symbol_id != SymbolId::invalid()) {
-            const Symbol* operator_method_symbol = symbol_table.lookup(expression->method_symbol_id);
-            if (!operator_method_symbol->is_builtin) {
-                const std::vector<Expression*> argument_expression{expression->lhs, expression->rhs};
-                return create_call(expression->method_symbol_id, argument_expression, StringPool::get().lookup(operator_method_symbol->identifier_id));
-            }
+        const Symbol* operator_method_symbol = symbol_table.lookup(expression->method_symbol_id);
+        if (!operator_method_symbol->is_builtin) {
+            const std::vector<Expression*> argument_expression{expression->lhs, expression->rhs};
+            return create_call(expression->method_symbol_id, argument_expression, StringPool::get().lookup(operator_method_symbol->identifier_id));
         }
 
         const CodegenResult lhs_cr = codegen_node(expression->lhs);
@@ -741,30 +739,35 @@ namespace kepler {
         const CodegenResult rhs_cr = codegen_node(expression->rhs);
         KPL_ASSERT_NOT_NULLPTR(rhs_cr.llvm_value);
 
-        const Type* target_type = type_table.lookup(expression->target_type_id);
+        // The idea here is that builtin operator methods are only implemented for the "same" type
+        // (i. e. the object type and parameter types are the same, e. g. i32.__add(i32 a, i32 b))
+        // This means that the object type of the prototype symbol is equal to the type of the arguments,
+        // which allows to determine which llvm instruction to create
+        const PrototypeSymbol* operator_method_prototype_symbol = static_cast<const PrototypeSymbol*>(operator_method_symbol);
+        const Type* object_type = type_table.lookup(operator_method_prototype_symbol->object_type_id);
         switch (expression->operator_kind) {
             case OperatorKind::Plus:
-                return {.llvm_value = create_add(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_add(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::Minus:
-                return {.llvm_value = create_sub(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_sub(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::Multiplication:
-                return {.llvm_value = create_mul(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_mul(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::Division:
-                return {.llvm_value = create_div(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_div(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::Modulo:
-                return {.llvm_value = create_mod(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_mod(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::LessThan:
-                return {.llvm_value = create_less_than(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_less_than(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::GreaterThan:
-                return {.llvm_value = create_greater_than(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_greater_than(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::Equals:
-                return {.llvm_value = create_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::NotEquals:
-                return {.llvm_value = create_not_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_not_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::LessEquals:
-                return {.llvm_value = create_less_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_less_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
             case OperatorKind::GreaterEquals:
-                return {.llvm_value = create_greater_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, target_type), .returns = false};
+                return {.llvm_value = create_greater_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
         }
         KPL_ASSERT_UNREACHABLE("Missing codegen implementation for operator kind '{}'", expression->operator_kind);
     }

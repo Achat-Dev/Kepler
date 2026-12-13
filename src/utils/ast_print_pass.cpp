@@ -31,6 +31,7 @@
 #include "ast/statements/variable_definition_statement.hpp"
 #include "ast/struct.hpp"
 #include "semantic_analysis/symbol.hpp"
+#include "semantic_analysis/symbol_id.hpp"
 #include "type_system/type.hpp"
 #include "utils/ansi_codes.hpp"
 #include "utils/assert.h"
@@ -448,11 +449,16 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(expression->rhs);
         KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
         std::println("{}{}Operator: {}", indent, item_prefix, expression->operator_kind);
-        if (expression->target_type_id == TypeId::invalid()) {
-            std::println("{}{}Type: {}None{}", indent, item_prefix, ansi_codes::dim, ansi_codes::reset);
+        if (expression->method_symbol_id == SymbolId::invalid()) {
+            std::println("{}{}Return Type: {}None{}", indent, item_prefix, ansi_codes::dim, ansi_codes::reset);
+            std::println("{}{}Object Type: {}None{}", indent, item_prefix, ansi_codes::dim, ansi_codes::reset);
         } else {
-            const Type* target_type = type_table.lookup(expression->target_type_id);
-            std::println("{}{}Type: {}", indent, item_prefix, *target_type);
+            const Symbol* method_symbol = symbol_table.lookup(expression->method_symbol_id);
+            const PrototypeSymbol* method_prototype_symbol = static_cast<const PrototypeSymbol*>(method_symbol);
+            const Type* target_type = type_table.lookup(method_symbol->type_id);
+            const Type* object_type = type_table.lookup(method_prototype_symbol->object_type_id);
+            std::println("{}{}Return Type: {}", indent, item_prefix, *target_type);
+            std::println("{}{}Object Type: {}", indent, item_prefix, *object_type);
         }
         print_node(expression->lhs, "lhs: ", indent, false);
         print_node(expression->rhs, "rhs: ", indent, true);

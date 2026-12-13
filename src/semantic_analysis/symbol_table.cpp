@@ -239,8 +239,10 @@ namespace kepler {
         Module& module = modules[module_id.value];
         KPL_ASSERT_THAT(module.current_scope_id.value < scopes.size(), "Scope count: {}, received id: {}", scopes.size(), module.current_scope_id.value);
         KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Prototypes can only be defined on the top level
+        TypeId object_type_id;
         if (type_symbol_id != SymbolId::invalid()) {
             const TypeSymbol* type_symbol = static_cast<const TypeSymbol*>(lookup(type_symbol_id));
+            object_type_id = type_symbol->type_id;
             KPL_ASSERT_THAT(!is_extern_linkage_kind(type_symbol->linkage_kind));
             const SpecialMethodKind special_method_kind = get_special_method_kind(identifier_id);
             if (special_method_kind == SpecialMethodKind::None) {
@@ -328,6 +330,7 @@ namespace kepler {
             identifier_id,
             linkage_kind,
             std::move(parameter_type_ids),
+            object_type_id,
             is_variadic,
             is_builtin);
         if (type_symbol_id != SymbolId::invalid()) {

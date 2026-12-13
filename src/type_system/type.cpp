@@ -180,17 +180,18 @@ namespace kepler {
             KPL_ASSERT_THAT(mneg_symbol_id.has_value());
 
             // Comparison operators
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+            const TypeId bool_type_id = builtin_type_ids[TypeKind::Bool];
+            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, OperatorKind::LessThan, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, OperatorKind::GreaterThan, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, OperatorKind::Equals, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, OperatorKind::NotEquals, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, OperatorKind::LessEquals, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, OperatorKind::GreaterEquals, symbol_table);
 
             // Create cast methods

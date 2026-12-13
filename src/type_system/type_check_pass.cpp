@@ -474,7 +474,6 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(expression);
         KPL_ASSERT_NOT_NULLPTR(expression->lhs);
         KPL_ASSERT_NOT_NULLPTR(expression->rhs);
-        KPL_ASSERT_THAT(expression->target_type_id == TypeId::invalid());
         KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
 
         const TypeId bool_type_id = get_builtin_type_id(TypeKind::Bool);
@@ -565,7 +564,6 @@ namespace kepler {
         }
         KPL_ASSERT_THAT(method_symbol_id.value() != SymbolId::invalid());
         const Symbol* method_symbol = symbol_table.lookup(method_symbol_id.value());
-        expression->target_type_id = method_symbol->type_id;
         expression->method_symbol_id = method_symbol_id.value();
         return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = method_symbol->type_id};
     }
