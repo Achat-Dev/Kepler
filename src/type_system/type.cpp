@@ -129,6 +129,8 @@ namespace kepler {
                 bool_identifier_id, OperatorKind::NotEquals, symbol_table);
             create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 bool_identifier_id, OperatorKind::LogicAnd, symbol_table);
+            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                bool_identifier_id, OperatorKind::LogicOr, symbol_table);
 
             // Create cast methods
             const StringId value_identifier_id = StringPool::get().store("value");

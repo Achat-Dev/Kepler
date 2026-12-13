@@ -771,6 +771,9 @@ namespace kepler {
             case OperatorKind::LogicAnd:
                 KPL_ASSERT_THAT(object_type->id == get_builtin_type_id(TypeKind::Bool));
                 return {.llvm_value = create_logic_and(lhs_cr.llvm_value, rhs_cr.llvm_value), .returns = false};
+            case OperatorKind::LogicOr:
+                KPL_ASSERT_THAT(object_type->id == get_builtin_type_id(TypeKind::Bool));
+                return {.llvm_value = create_logic_or(lhs_cr.llvm_value, rhs_cr.llvm_value), .returns = false};
         }
         KPL_ASSERT_UNREACHABLE("Missing codegen implementation for operator kind '{}'", expression->operator_kind);
     }
@@ -1102,6 +1105,12 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(lhs);
         KPL_ASSERT_NOT_NULLPTR(rhs);
         return builder.CreateLogicalAnd(lhs, rhs);
+    }
+
+    llvm::Value* CodegenPass::create_logic_or(llvm::Value* lhs, llvm::Value* rhs) {
+        KPL_ASSERT_NOT_NULLPTR(lhs);
+        KPL_ASSERT_NOT_NULLPTR(rhs);
+        return builder.CreateLogicalOr(lhs, rhs);
     }
 
     llvm::Value* CodegenPass::create_cast(llvm::Value* value, const Type* original_type, const Type* target_type) {

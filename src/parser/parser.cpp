@@ -130,8 +130,11 @@ namespace kepler {
 
     int Parser::get_operator_precedence(OperatorKind operator_kind) const {
         switch (operator_kind) {
-            case OperatorKind::LogicAnd:
+            case OperatorKind::LogicOr:
                 return 100;
+
+            case OperatorKind::LogicAnd:
+                return 110;
 
             case OperatorKind::LessThan:
             case OperatorKind::GreaterThan:

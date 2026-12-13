@@ -32,6 +32,7 @@ namespace kepler {
 
             // -- Logical Operators --
             {get_operator_identifier_id(OperatorKind::LogicAnd), OperatorKind::LogicAnd},
+            {get_operator_identifier_id(OperatorKind::LogicOr), OperatorKind::LogicOr},
         };
     }
 
@@ -64,6 +65,8 @@ namespace kepler {
             // -- Logical Operators --
             case OperatorKind::LogicAnd:
                 return StringPool::get().store("__and");
+            case OperatorKind::LogicOr:
+                return StringPool::get().store("__or");
         }
         KPL_ASSERT_UNREACHABLE("Missing operator name id implementation for operator kind '{}'", static_cast<int>(operator_kind));
     }
@@ -93,6 +96,7 @@ namespace kepler {
                 return true;
 
             case OperatorKind::LogicAnd:
+            case OperatorKind::LogicOr:
                 return false;
         }
         KPL_ASSERT_UNREACHABLE("Missing is overloadable operator implementation for operator kind '{}'", static_cast<int>(operator_kind));
@@ -114,6 +118,7 @@ namespace kepler {
             case OperatorKind::LessEquals:
             case OperatorKind::GreaterEquals:
             case OperatorKind::LogicAnd:
+            case OperatorKind::LogicOr:
                 return true;
         }
         KPL_ASSERT_UNREACHABLE("Missing boolean operator check implementation for operator kind '{}'", operator_kind);

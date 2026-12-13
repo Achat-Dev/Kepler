@@ -35,6 +35,7 @@ namespace kepler {
 
         // -- Logical Operators --
         LogicAnd,
+        LogicOr,
     };
 
     StringId get_operator_identifier_id(OperatorKind operator_kind);
@@ -48,6 +49,7 @@ template <>
 struct std::formatter<kepler::OperatorKind> : std::formatter<std::string> {
     auto format(const kepler::OperatorKind& operator_kind, std::format_context& ctx) const {
         switch (operator_kind) {
+            // -- Mathematical Operators --
             case kepler::OperatorKind::Plus:
                 return std::formatter<std::string>::format("+", ctx);
             case kepler::OperatorKind::Minus:
@@ -70,8 +72,12 @@ struct std::formatter<kepler::OperatorKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("<=", ctx);
             case kepler::OperatorKind::GreaterEquals:
                 return std::formatter<std::string>::format(">=", ctx);
+
+                // -- Logical Operators --
             case kepler::OperatorKind::LogicAnd:
                 return std::formatter<std::string>::format("&&", ctx);
+            case kepler::OperatorKind::LogicOr:
+                return std::formatter<std::string>::format("||", ctx);
         }
         KPL_ASSERT_UNREACHABLE("Missing format implementation for operator kind '{}'", static_cast<int>(operator_kind));
     }

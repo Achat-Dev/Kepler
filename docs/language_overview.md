@@ -373,7 +373,8 @@ The following matrix displays which types can be casted to which types (rows are
 
 | Operator | Precedence | Supported types |
 | :- | :- | :- |
-| && | 100 | `bool` |
+| || | 100 | `bool` |
+| && | 110 | `bool` |
 | < | 200 | `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64` |
 | > | 200 | `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64` |
 | == | 200 | `bool`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64` |
