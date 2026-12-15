@@ -642,8 +642,9 @@ namespace kepler {
     SpecialMethodKind SymbolTable::get_special_method_kind(StringId prototype_identifier_id) const {
         KPL_ASSERT_THAT(prototype_identifier_id != StringId::invalid());
         const StringId method_identifier_id = get_method_identifier_id_of_prototype(prototype_identifier_id);
-        const auto operator_kind = get_operator_kind_from_identifier_id(method_identifier_id);
-        if (operator_kind.has_value() || method_identifier_id == StringPool::get().store("__mneg")) {
+        const auto binary_operator_kind = get_binary_operator_kind_from_identifier_id(method_identifier_id);
+        const auto unary_operator_kind = get_unary_operator_kind_from_identifier_id(method_identifier_id);
+        if (binary_operator_kind.has_value() || unary_operator_kind.has_value()) {
             return SpecialMethodKind::Operator;
         } else if (method_identifier_id == StringPool::get().store("__cast")) {
             return SpecialMethodKind::Cast;

@@ -62,7 +62,7 @@ namespace kepler {
         StringId,                // String literals, types & identifiers
         IntegerLiteralTokenData, // Integer literals
         bool,                    // Boolean literals
-        OperatorKind>;           // Operators
+        BinaryOperatorKind>;     // Operators
 
     struct Token {
         TokenKind token_kind;
@@ -171,7 +171,7 @@ struct std::formatter<kepler::Token> : std::formatter<std::string> {
                 return std::formatter<std::string>::format(std::format("{}", token.token_kind), ctx);
 
             case kepler::TokenKind::Operator:
-                return std::formatter<std::string>::format(std::format("{}({})", token.token_kind, std::get<kepler::OperatorKind>(token.data)), ctx);
+                return std::formatter<std::string>::format(std::format("{}({})", token.token_kind, std::get<kepler::BinaryOperatorKind>(token.data)), ctx);
             case kepler::TokenKind::Identifier: {
                 const kepler::StringId identifier_id = std::get<kepler::StringId>(token.data);
                 const std::string& identifier = kepler::StringPool::get().lookup(identifier_id);

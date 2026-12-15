@@ -18,12 +18,12 @@
 namespace kepler {
 
     struct BinaryExpression : Expression {
-        OperatorKind operator_kind;
+        BinaryOperatorKind operator_kind;
         Expression* lhs;
         Expression* rhs;
         SymbolId method_symbol_id;
 
-        BinaryExpression(OperatorKind operator_kind,
+        BinaryExpression(BinaryOperatorKind operator_kind,
             Expression* lhs,
             Expression* rhs,
             SourceLocation source_location)

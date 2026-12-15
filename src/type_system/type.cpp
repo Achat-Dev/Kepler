@@ -91,16 +91,23 @@ namespace kepler {
         std::unordered_map<TypeKind, SymbolId> builtin_type_symbol_ids;
         std::unordered_map<TypeKind, TypeId> builtin_type_ids;
 
+        template <typename T>
         // clang-format off
-        void create_builtin_method(TypeId type_id,
+        void create_builtin_operator_method(TypeId type_id,
             SymbolId type_symbol_id,
             const std::vector<TypeId>& parameter_type_ids,
             const std::vector<StringId>& parameter_identifier_ids,
             StringId type_identifier_id,
-            OperatorKind operator_kind,
+            T operator_kind,
             SymbolTable& symbol_table)
         {
             // clang-format on
+            using ValueType = std::decay_t<decltype(operator_kind)>;
+            constexpr bool is_unary_operator = std::is_same_v<ValueType, UnaryOperatorKind>;
+            constexpr bool is_binary_operator = std::is_same_v<ValueType, BinaryOperatorKind>;
+            if constexpr (!is_unary_operator && !is_binary_operator) {
+                KPL_ASSERT_UNREACHABLE("create_builtin_operator_method template can only be used with UnaryOperatorKind or BinaryOperatorKind");
+            }
             const ModuleId global_module_id = symbol_table.get_global_module()->id;
             // Lookup the operator identifier first, because that one might store a new string,
             // which could invalidate the type identifier if that is looked up first
@@ -123,14 +130,14 @@ namespace kepler {
             const StringId bool_identifier_id = get_type_kind_identifier_id(TypeKind::Bool);
             const std::vector<TypeId> parameter_type_ids{bool_type_id, bool_type_id};
             const std::vector<StringId> parameter_identifier_ids{a_identifier_id, b_identifier_id};
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                bool_identifier_id, OperatorKind::Equals, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                bool_identifier_id, OperatorKind::NotEquals, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                bool_identifier_id, OperatorKind::LogicAnd, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                bool_identifier_id, OperatorKind::LogicOr, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                bool_identifier_id, BinaryOperatorKind::Equals, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                bool_identifier_id, BinaryOperatorKind::NotEquals, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                bool_identifier_id, BinaryOperatorKind::LogicalAnd, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                bool_identifier_id, BinaryOperatorKind::LogicalOr, symbol_table);
 
             // Create cast methods
             const StringId value_identifier_id = StringPool::get().store("value");
@@ -168,35 +175,33 @@ namespace kepler {
             const std::vector<TypeId> parameter_type_ids{type_id, type_id};
             const std::vector<StringId> parameter_identifier_ids{a_identifier_id, b_identifier_id};
             // Mathematical operators
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::Plus, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::Minus, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::Multiplication, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::Division, symbol_table);
-            create_builtin_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::Modulo, symbol_table);
-            const StringId mneg_identifier_id = StringPool::get().store(StringPool::get().lookup(type_identifier_id) + ".__mneg");
-            const auto mneg_symbol_id = symbol_table.create_prototype(global_module_id, type_id, mneg_identifier_id,
-                LinkageKind::Export, {type_id}, {value_identifier_id}, false, type_symbol_id, true);
-            KPL_ASSERT_THAT(mneg_symbol_id.has_value());
+            create_builtin_operator_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::Plus, symbol_table);
+            create_builtin_operator_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::Minus, symbol_table);
+            create_builtin_operator_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::Multiplication, symbol_table);
+            create_builtin_operator_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::Division, symbol_table);
+            create_builtin_operator_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::Modulo, symbol_table);
+            create_builtin_operator_method(type_id, type_symbol_id, {type_id}, {a_identifier_id}, type_identifier_id,
+                UnaryOperatorKind::MathematicalNegation, symbol_table);
 
             // Comparison operators
             const TypeId bool_type_id = builtin_type_ids[TypeKind::Bool];
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::LessThan, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::GreaterThan, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::Equals, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::NotEquals, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::LessEquals, symbol_table);
-            create_builtin_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
-                type_identifier_id, OperatorKind::GreaterEquals, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::LessThan, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::GreaterThan, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::Equals, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::NotEquals, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::LessEquals, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
+                type_identifier_id, BinaryOperatorKind::GreaterEquals, symbol_table);
 
             // Create cast methods
             const StringId cast_identifier_id = StringPool::get().store(StringPool::get().lookup(type_identifier_id) + ".__cast");

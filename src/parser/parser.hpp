@@ -63,7 +63,7 @@ namespace kepler {
         const Token* current_token;
         size_t current_token_index = 0;
 
-        int get_operator_precedence(OperatorKind operator_kind) const;
+        int get_operator_precedence(BinaryOperatorKind operator_kind) const;
         void next_token(bool skip_newline);
         void previous_token(bool skip_newline);
         TokenKind peek_next_token_kind(size_t lookahead, bool skip_newline) const;

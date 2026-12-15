@@ -56,8 +56,8 @@ namespace kepler {
             }
 
             const SourceLocation& operator_source_location = current_token->source_location;
-            KPL_ASSERT_THAT(std::holds_alternative<OperatorKind>(current_token->data));
-            const OperatorKind current_operator_kind = std::get<OperatorKind>(current_token->data);
+            KPL_ASSERT_THAT(std::holds_alternative<BinaryOperatorKind>(current_token->data));
+            const BinaryOperatorKind current_operator_kind = std::get<BinaryOperatorKind>(current_token->data);
             const int current_operator_precedence = get_operator_precedence(current_operator_kind);
             if (current_operator_precedence < expression_precedence) {
                 return lhs;
@@ -73,8 +73,8 @@ namespace kepler {
                 return allocator->allocate<BinaryExpression>(current_operator_kind, lhs, rhs, operator_source_location);
             }
 
-            KPL_ASSERT_THAT(std::holds_alternative<OperatorKind>(current_token->data));
-            const OperatorKind next_operator_kind = std::get<OperatorKind>(current_token->data);
+            KPL_ASSERT_THAT(std::holds_alternative<BinaryOperatorKind>(current_token->data));
+            const BinaryOperatorKind next_operator_kind = std::get<BinaryOperatorKind>(current_token->data);
             const int next_operator_precedence = get_operator_precedence(next_operator_kind);
             if (current_operator_precedence < next_operator_precedence) {
                 rhs = parse_binary_expression_rhs(rhs, current_operator_precedence + 1);
@@ -93,8 +93,8 @@ namespace kepler {
             case TokenKind::Identifier:
                 return parse_identifier_expression();
             case TokenKind::Operator:
-                KPL_ASSERT_THAT(std::holds_alternative<OperatorKind>(current_token->data));
-                if (std::get<OperatorKind>(current_token->data) == OperatorKind::Minus) {
+                KPL_ASSERT_THAT(std::holds_alternative<BinaryOperatorKind>(current_token->data));
+                if (std::get<BinaryOperatorKind>(current_token->data) == BinaryOperatorKind::Minus) {
                     return parse_negative();
                 }
                 break;
@@ -292,9 +292,9 @@ namespace kepler {
             "Required token: '{}', received: '{}'",
             TokenKind::Operator,
             current_token->token_kind);
-        KPL_ASSERT_THAT(std::holds_alternative<OperatorKind>(current_token->data));
-        const OperatorKind operator_kind = std::get<OperatorKind>(current_token->data);
-        KPL_ASSERT_THAT(operator_kind == OperatorKind::Minus, "Required operator: '{}', received: '{}'", OperatorKind::Minus, operator_kind);
+        KPL_ASSERT_THAT(std::holds_alternative<BinaryOperatorKind>(current_token->data));
+        const BinaryOperatorKind operator_kind = std::get<BinaryOperatorKind>(current_token->data);
+        KPL_ASSERT_THAT(operator_kind == BinaryOperatorKind::Minus, "Required operator: '{}', received: '{}'", BinaryOperatorKind::Minus, operator_kind);
         const SourceLocation& source_location = current_token->source_location;
         next_token(true); // eat '-'
         Expression* expression = nullptr;

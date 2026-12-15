@@ -946,7 +946,8 @@ namespace kepler {
         KPL_ASSERT_THAT(target_type_symbol->get_symbol_kind() == SymbolKind::Type);
         const TypeSymbol* target_type_type_symbol = static_cast<const TypeSymbol*>(target_type_symbol);
         const std::string& target_type_identifier = StringPool::get().lookup(target_type->identifier_id);
-        const StringId mneg_identifier_id = StringPool::get().store(target_type_identifier + ".__mneg");
+        const std::string& mneg_identifier = StringPool::get().lookup(get_operator_identifier_id(UnaryOperatorKind::MathematicalNegation));
+        const StringId mneg_identifier_id = StringPool::get().store(target_type_identifier + "." + mneg_identifier);
         std::vector<SymbolId> candidate_symbol_ids;
         for (SymbolId method_symbol_id : target_type_type_symbol->method_symbol_ids) {
             KPL_ASSERT_THAT(method_symbol_id != SymbolId::invalid());

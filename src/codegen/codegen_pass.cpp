@@ -746,36 +746,36 @@ namespace kepler {
         const PrototypeSymbol* operator_method_prototype_symbol = static_cast<const PrototypeSymbol*>(operator_method_symbol);
         const Type* object_type = type_table.lookup(operator_method_prototype_symbol->object_type_id);
         switch (expression->operator_kind) {
-            case OperatorKind::Plus:
+            case BinaryOperatorKind::Plus:
                 return {.llvm_value = create_add(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::Minus:
+            case BinaryOperatorKind::Minus:
                 return {.llvm_value = create_sub(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::Multiplication:
+            case BinaryOperatorKind::Multiplication:
                 return {.llvm_value = create_mul(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::Division:
+            case BinaryOperatorKind::Division:
                 return {.llvm_value = create_div(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::Modulo:
+            case BinaryOperatorKind::Modulo:
                 return {.llvm_value = create_mod(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::LessThan:
+            case BinaryOperatorKind::LessThan:
                 return {.llvm_value = create_less_than(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::GreaterThan:
+            case BinaryOperatorKind::GreaterThan:
                 return {.llvm_value = create_greater_than(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::Equals:
+            case BinaryOperatorKind::Equals:
                 return {.llvm_value = create_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::NotEquals:
+            case BinaryOperatorKind::NotEquals:
                 return {.llvm_value = create_not_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::LessEquals:
+            case BinaryOperatorKind::LessEquals:
                 return {.llvm_value = create_less_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::GreaterEquals:
+            case BinaryOperatorKind::GreaterEquals:
                 return {.llvm_value = create_greater_equals(lhs_cr.llvm_value, rhs_cr.llvm_value, object_type), .returns = false};
-            case OperatorKind::LogicAnd:
+            case BinaryOperatorKind::LogicalAnd:
                 KPL_ASSERT_THAT(object_type->id == get_builtin_type_id(TypeKind::Bool));
-                return {.llvm_value = create_logic_and(lhs_cr.llvm_value, rhs_cr.llvm_value), .returns = false};
-            case OperatorKind::LogicOr:
+                return {.llvm_value = create_logical_and(lhs_cr.llvm_value, rhs_cr.llvm_value), .returns = false};
+            case BinaryOperatorKind::LogicalOr:
                 KPL_ASSERT_THAT(object_type->id == get_builtin_type_id(TypeKind::Bool));
-                return {.llvm_value = create_logic_or(lhs_cr.llvm_value, rhs_cr.llvm_value), .returns = false};
+                return {.llvm_value = create_logical_or(lhs_cr.llvm_value, rhs_cr.llvm_value), .returns = false};
         }
-        KPL_ASSERT_UNREACHABLE("Missing codegen implementation for operator kind '{}'", expression->operator_kind);
+        KPL_ASSERT_UNREACHABLE("Missing codegen implementation for binary operator kind '{}'", expression->operator_kind);
     }
 
     CodegenResult CodegenPass::codegen_call_expression(const CallExpression* expression) {
@@ -1101,13 +1101,13 @@ namespace kepler {
         KPL_ASSERT_UNREACHABLE("Missing create greater equals implementation for type '{}'", *type);
     }
 
-    llvm::Value* CodegenPass::create_logic_and(llvm::Value* lhs, llvm::Value* rhs) {
+    llvm::Value* CodegenPass::create_logical_and(llvm::Value* lhs, llvm::Value* rhs) {
         KPL_ASSERT_NOT_NULLPTR(lhs);
         KPL_ASSERT_NOT_NULLPTR(rhs);
         return builder.CreateLogicalAnd(lhs, rhs);
     }
 
-    llvm::Value* CodegenPass::create_logic_or(llvm::Value* lhs, llvm::Value* rhs) {
+    llvm::Value* CodegenPass::create_logical_or(llvm::Value* lhs, llvm::Value* rhs) {
         KPL_ASSERT_NOT_NULLPTR(lhs);
         KPL_ASSERT_NOT_NULLPTR(rhs);
         return builder.CreateLogicalOr(lhs, rhs);

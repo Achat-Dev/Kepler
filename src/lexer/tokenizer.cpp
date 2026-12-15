@@ -190,7 +190,7 @@ namespace kepler {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 2, 2},
-                        .data = OperatorKind::Equals,
+                        .data = BinaryOperatorKind::Equals,
                     };
                 } else {
                     return {
@@ -203,35 +203,35 @@ namespace kepler {
                 return {
                     .token_kind = TokenKind::Operator,
                     .source_location = {file->id, position - 1, 1},
-                    .data = OperatorKind::Plus,
+                    .data = BinaryOperatorKind::Plus,
                 };
             case '-':
                 next_char();
                 return {
                     .token_kind = TokenKind::Operator,
                     .source_location = {file->id, position - 1, 1},
-                    .data = OperatorKind::Minus,
+                    .data = BinaryOperatorKind::Minus,
                 };
             case '*':
                 next_char();
                 return {
                     .token_kind = TokenKind::Operator,
                     .source_location = {file->id, position - 1, 1},
-                    .data = OperatorKind::Multiplication,
+                    .data = BinaryOperatorKind::Multiplication,
                 };
             case '/':
                 next_char();
                 return {
                     .token_kind = TokenKind::Operator,
                     .source_location = {file->id, position - 1, 1},
-                    .data = OperatorKind::Division,
+                    .data = BinaryOperatorKind::Division,
                 };
             case '%':
                 next_char();
                 return {
                     .token_kind = TokenKind::Operator,
                     .source_location = {file->id, position - 1, 1},
-                    .data = OperatorKind::Modulo,
+                    .data = BinaryOperatorKind::Modulo,
                 };
             case '&':
                 if (peek_next_char() == '&') {
@@ -240,7 +240,7 @@ namespace kepler {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 2, 2},
-                        .data = OperatorKind::LogicAnd,
+                        .data = BinaryOperatorKind::LogicalAnd,
                     };
                 }
             case '|':
@@ -250,7 +250,7 @@ namespace kepler {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 2, 2},
-                        .data = OperatorKind::LogicOr,
+                        .data = BinaryOperatorKind::LogicalOr,
                     };
                 }
             case '<':
@@ -260,13 +260,13 @@ namespace kepler {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 2, 2},
-                        .data = OperatorKind::LessEquals,
+                        .data = BinaryOperatorKind::LessEquals,
                     };
                 } else {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 1, 1},
-                        .data = OperatorKind::LessThan,
+                        .data = BinaryOperatorKind::LessThan,
                     };
                 }
             case '>':
@@ -276,13 +276,13 @@ namespace kepler {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 2, 2},
-                        .data = OperatorKind::GreaterEquals,
+                        .data = BinaryOperatorKind::GreaterEquals,
                     };
                 } else {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 1, 1},
-                        .data = OperatorKind::GreaterThan,
+                        .data = BinaryOperatorKind::GreaterThan,
                     };
                 }
             case '!':
@@ -292,7 +292,7 @@ namespace kepler {
                     return {
                         .token_kind = TokenKind::Operator,
                         .source_location = {file->id, position - 2, 2},
-                        .data = OperatorKind::NotEquals,
+                        .data = BinaryOperatorKind::NotEquals,
                     };
                 } else {
                     diagnostic_sink.report(DiagnosticCode::Unsupported, "Logical negation with '!' is not supported yet", {file->id, position - 1, 1});

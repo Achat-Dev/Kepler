@@ -17,10 +17,12 @@
 
 namespace kepler {
 
-    // TODO (improvement): Add unary operators
-    // Need to check if that is worth it when more unary operators exist
-    enum class OperatorKind {
-        // -- Mathematical Operators --
+    enum class UnaryOperatorKind {
+        MathematicalNegation,
+    };
+
+    enum class BinaryOperatorKind {
+        // Mathematical Operators
         Plus,
         Minus,
         Multiplication,
@@ -33,52 +35,68 @@ namespace kepler {
         LessEquals,
         GreaterEquals,
 
-        // -- Logical Operators --
-        LogicAnd,
-        LogicOr,
+        // Logical Operators
+        LogicalAnd,
+        LogicalOr,
     };
 
-    StringId get_operator_identifier_id(OperatorKind operator_kind);
-    std::optional<OperatorKind> get_operator_kind_from_identifier_id(StringId method_identifier_id);
-    bool is_overridable_operator(OperatorKind operator_kind);
-    bool is_boolean_operator(OperatorKind operator_kind);
+    StringId get_operator_identifier_id(UnaryOperatorKind operator_kind);
+    StringId get_operator_identifier_id(BinaryOperatorKind operator_kind);
+    std::optional<UnaryOperatorKind> get_unary_operator_kind_from_identifier_id(StringId method_identifier_id);
+    std::optional<BinaryOperatorKind> get_binary_operator_kind_from_identifier_id(StringId method_identifier_id);
+    bool is_overridable_operator(UnaryOperatorKind operator_kind);
+    bool is_overridable_operator(BinaryOperatorKind operator_kind);
+    bool is_boolean_operator(UnaryOperatorKind operator_kind);
+    bool is_boolean_operator(BinaryOperatorKind operator_kind);
 
 }
 
 template <>
-struct std::formatter<kepler::OperatorKind> : std::formatter<std::string> {
-    auto format(const kepler::OperatorKind& operator_kind, std::format_context& ctx) const {
+struct std::formatter<kepler::UnaryOperatorKind> : std::formatter<std::string> {
+    auto format(const kepler::UnaryOperatorKind& operator_kind, std::format_context& ctx) const {
         switch (operator_kind) {
-            // -- Mathematical Operators --
-            case kepler::OperatorKind::Plus:
-                return std::formatter<std::string>::format("+", ctx);
-            case kepler::OperatorKind::Minus:
+            // Mathematical Operators
+            case kepler::UnaryOperatorKind::MathematicalNegation:
                 return std::formatter<std::string>::format("-", ctx);
-            case kepler::OperatorKind::Multiplication:
+        }
+        KPL_ASSERT_UNREACHABLE("Missing format implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
+    }
+};
+
+template <>
+struct std::formatter<kepler::BinaryOperatorKind> : std::formatter<std::string> {
+    auto format(const kepler::BinaryOperatorKind& operator_kind, std::format_context& ctx) const {
+        switch (operator_kind) {
+            // Mathematical Operators
+            case kepler::BinaryOperatorKind::Plus:
+                return std::formatter<std::string>::format("+", ctx);
+            case kepler::BinaryOperatorKind::Minus:
+                return std::formatter<std::string>::format("-", ctx);
+            case kepler::BinaryOperatorKind::Multiplication:
                 return std::formatter<std::string>::format("*", ctx);
-            case kepler::OperatorKind::Division:
+            case kepler::BinaryOperatorKind::Division:
                 return std::formatter<std::string>::format("/", ctx);
-            case kepler::OperatorKind::Modulo:
+            case kepler::BinaryOperatorKind::Modulo:
                 return std::formatter<std::string>::format("%", ctx);
-            case kepler::OperatorKind::LessThan:
+            case kepler::BinaryOperatorKind::LessThan:
                 return std::formatter<std::string>::format("<", ctx);
-            case kepler::OperatorKind::GreaterThan:
+            case kepler::BinaryOperatorKind::GreaterThan:
                 return std::formatter<std::string>::format(">", ctx);
-            case kepler::OperatorKind::Equals:
+            case kepler::BinaryOperatorKind::Equals:
                 return std::formatter<std::string>::format("==", ctx);
-            case kepler::OperatorKind::NotEquals:
+            case kepler::BinaryOperatorKind::NotEquals:
                 return std::formatter<std::string>::format("!=", ctx);
-            case kepler::OperatorKind::LessEquals:
+            case kepler::BinaryOperatorKind::LessEquals:
                 return std::formatter<std::string>::format("<=", ctx);
-            case kepler::OperatorKind::GreaterEquals:
+            case kepler::BinaryOperatorKind::GreaterEquals:
                 return std::formatter<std::string>::format(">=", ctx);
 
-                // -- Logical Operators --
-            case kepler::OperatorKind::LogicAnd:
+            // Logical Operators
+            case kepler::BinaryOperatorKind::LogicalAnd:
                 return std::formatter<std::string>::format("&&", ctx);
-            case kepler::OperatorKind::LogicOr:
+            case kepler::BinaryOperatorKind::LogicalOr:
                 return std::formatter<std::string>::format("||", ctx);
         }
-        KPL_ASSERT_UNREACHABLE("Missing format implementation for operator kind '{}'", static_cast<int>(operator_kind));
+        KPL_ASSERT_UNREACHABLE("Missing format implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
     }
 };

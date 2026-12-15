@@ -30,15 +30,18 @@
 #include "diagnostics/diagnostic.hpp"
 #include "diagnostics/diagnostic_sink.hpp"
 #include "diagnostics/source_location.hpp"
+#include "lexer/operator_kind.hpp"
 #include "semantic_analysis/module.hpp"
 #include "semantic_analysis/symbol.hpp"
 #include "semantic_analysis/symbol_id.hpp"
 #include "semantic_analysis/symbol_table.hpp"
 #include "type_system/type.hpp"
 #include "type_system/type_table.hpp"
+#include "utils/assert.h"
 #include "utils/string_pool.hpp"
 #include <cstdint>
 #include <expected>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -72,7 +75,7 @@ namespace kepler {
         void create_struct_symbol(Struct* struct_node);
         void create_prototype_symbols(const std::vector<ASTNode*>& top_level_nodes);
         NameResolutionResult create_prototype_symbol(Prototype* prototype, LinkageKind linkage_kind, const SourceLocation& linkage_source_location) const;
-        NameResolutionResult ensure_special_method_signatures(Prototype* prototype,
+        NameResolutionResult ensure_special_method_semantics(Prototype* prototype,
             TypeId object_type_id,
             StringId method_identifier_id,
             uint32_t parameter_count) const;
@@ -99,6 +102,53 @@ namespace kepler {
         NameResolutionResult resolve_variable_expression(VariableExpression* expression, SymbolId variable_symbol_id) const;
 
         std::expected<TypeSymbol*, Diagnostic> resolve_type_identifier_to_type_symbol(StringId type_identifier_id) const;
+
+        template <typename T>
+        // clang-format off
+        NameResolutionResult ensure_operator_semantics(Prototype* prototype,
+            TypeId object_type_id,
+            StringId method_identifier_id,
+            uint32_t parameter_count,
+            T operator_kind) const
+        {
+            // clang-format on
+            KPL_ASSERT_NOT_NULLPTR(prototype);
+            KPL_ASSERT_THAT(prototype->return_type_id != TypeId::invalid());
+            KPL_ASSERT_THAT(prototype->node_kind != ASTNodeKind::Poison);
+            KPL_ASSERT_THAT(object_type_id != TypeId::invalid());
+            KPL_ASSERT_THAT(method_identifier_id != StringId::invalid());
+            using ValueType = std::decay_t<decltype(operator_kind)>;
+            constexpr bool is_unary_operator = std::is_same_v<ValueType, UnaryOperatorKind>;
+            constexpr bool is_binary_operator = std::is_same_v<ValueType, BinaryOperatorKind>;
+            if constexpr (!is_unary_operator && !is_binary_operator) {
+                KPL_ASSERT_UNREACHABLE("ensure_operator_signature template can only be used with UnaryOperatorKind or BinaryOperatorKind");
+            }
+
+            // Ensure that operator is overridable
+            if (!is_overridable_operator(operator_kind)) {
+                const std::string message = std::format("Operator '{}' is not overridable", operator_kind);
+                diagnostic_sink.report(DiagnosticCode::OperatorIsNotOverridable, std::move(message), prototype->identifier_source_location);
+                return {.poisoned = false};
+            }
+
+            // Ensure operator signature
+            OperatorSignatureData expected_signature{
+                .return_type_id = object_type_id,
+                .identifier_id = get_operator_identifier_id(operator_kind),
+                .parameter_count = is_unary_operator ? 1 : 2,
+            };
+            if (is_boolean_operator(operator_kind)) {
+                expected_signature.return_type_id = get_builtin_type_id(TypeKind::Bool);
+            }
+
+            const OperatorSignatureData actual_signature{
+                .return_type_id = prototype->return_type_id,
+                .identifier_id = method_identifier_id,
+                .parameter_count = parameter_count,
+            };
+            ensure_operator_signature(prototype, expected_signature, actual_signature);
+            return {.poisoned = prototype->node_kind == ASTNodeKind::Poison};
+        }
     };
 
 }

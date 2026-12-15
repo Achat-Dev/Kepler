@@ -128,32 +128,32 @@ namespace kepler {
         return ast;
     }
 
-    int Parser::get_operator_precedence(OperatorKind operator_kind) const {
+    int Parser::get_operator_precedence(BinaryOperatorKind operator_kind) const {
         switch (operator_kind) {
-            case OperatorKind::LogicOr:
+            case BinaryOperatorKind::LogicalOr:
                 return 100;
 
-            case OperatorKind::LogicAnd:
+            case BinaryOperatorKind::LogicalAnd:
                 return 110;
 
-            case OperatorKind::LessThan:
-            case OperatorKind::GreaterThan:
-            case OperatorKind::Equals:
-            case OperatorKind::NotEquals:
-            case OperatorKind::LessEquals:
-            case OperatorKind::GreaterEquals:
+            case BinaryOperatorKind::LessThan:
+            case BinaryOperatorKind::GreaterThan:
+            case BinaryOperatorKind::Equals:
+            case BinaryOperatorKind::NotEquals:
+            case BinaryOperatorKind::LessEquals:
+            case BinaryOperatorKind::GreaterEquals:
                 return 200;
 
-            case OperatorKind::Plus:
-            case OperatorKind::Minus:
+            case BinaryOperatorKind::Plus:
+            case BinaryOperatorKind::Minus:
                 return 210;
 
-            case OperatorKind::Multiplication:
-            case OperatorKind::Division:
-            case OperatorKind::Modulo:
+            case BinaryOperatorKind::Multiplication:
+            case BinaryOperatorKind::Division:
+            case BinaryOperatorKind::Modulo:
                 return 220;
         }
-        KPL_ASSERT_UNREACHABLE("Missing binary operator precedence implementation for operator kind '{}'", static_cast<int>(operator_kind));
+        KPL_ASSERT_UNREACHABLE("Missing operator precedence implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
     }
 
     void Parser::next_token(bool skip_newline) {
