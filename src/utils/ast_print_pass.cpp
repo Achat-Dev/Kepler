@@ -16,10 +16,9 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/expressions/variable_expression.hpp"
 #include "ast/extern.hpp"
 #include "ast/prototype.hpp"
@@ -206,17 +205,14 @@ namespace kepler {
             case ASTNodeKind::CallExpression:
                 print_call_expression(static_cast<const CallExpression*>(node), indent);
                 return;
-            case ASTNodeKind::LogicalNegationExpression:
-                print_logical_negation_expression(static_cast<const LogicalNegationExpression*>(node), indent);
-                return;
-            case ASTNodeKind::MathematicalNegationExpression:
-                print_mathematical_negation_expression(static_cast<const MathematicalNegationExpression*>(node), indent);
-                return;
             case ASTNodeKind::MemberExpression:
                 print_member_expression(static_cast<const MemberExpression*>(node), indent);
                 return;
             case ASTNodeKind::ObjectInitializerExpression:
                 print_object_initializer_expression(static_cast<const ObjectInitializerExpression*>(node), indent);
+                return;
+            case ASTNodeKind::UnaryExpression:
+                print_unary_expression(static_cast<const UnaryExpression*>(node), indent);
                 return;
             case ASTNodeKind::VariableExpression:
                 print_variable_expression(static_cast<const VariableExpression*>(node), indent);
@@ -500,26 +496,6 @@ namespace kepler {
         }
     }
 
-    void ASTPrintPass::print_logical_negation_expression(const LogicalNegationExpression* expression, const std::string& indent) const {
-        KPL_ASSERT_NOT_NULLPTR(expression);
-        KPL_ASSERT_NOT_NULLPTR(expression->expression);
-        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        print_node(expression->expression, "", indent, true);
-    }
-
-    void ASTPrintPass::print_mathematical_negation_expression(const MathematicalNegationExpression* expression, const std::string& indent) const {
-        KPL_ASSERT_NOT_NULLPTR(expression);
-        KPL_ASSERT_NOT_NULLPTR(expression->expression);
-        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        if (expression->target_type_id == TypeId::invalid()) {
-            std::println("{}{}Type: {}None{}", indent, item_prefix, ansi_codes::dim, ansi_codes::reset);
-        } else {
-            const Type* target_type = type_table.lookup(expression->target_type_id);
-            std::println("{}{}Type: {}", indent, item_prefix, *target_type);
-        }
-        print_node(expression->expression, "", indent, true);
-    }
-
     void ASTPrintPass::print_member_expression(const MemberExpression* expression, std::string indent) const {
         KPL_ASSERT_NOT_NULLPTR(expression);
         KPL_ASSERT_THAT(expression->member_path.identifier_parts.size() > 1);
@@ -600,6 +576,27 @@ namespace kepler {
                 print_node(member_initializer_data.value_expression, "", indent + vertical_line, true);
             }
         }
+    }
+
+    void ASTPrintPass::print_unary_expression(const UnaryExpression* expression, const std::string& indent) const {
+        KPL_ASSERT_NOT_NULLPTR(expression);
+        KPL_ASSERT_NOT_NULLPTR(expression->expression);
+        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
+        std::println("{}{}Operator: {}", indent, item_prefix, expression->operator_kind);
+        if (expression->target_type_id == TypeId::invalid()) {
+            std::println("{}{}Type: {}None{}", indent, item_prefix, ansi_codes::dim, ansi_codes::reset);
+        } else {
+            const Type* target_type = type_table.lookup(expression->target_type_id);
+            std::println("{}{}Type: {}", indent, item_prefix, *target_type);
+        }
+        if (expression->method_symbol_id == SymbolId::invalid()) {
+            std::println("{}{}Symbol: {}None{}", indent, item_prefix, ansi_codes::dim, ansi_codes::reset);
+        } else {
+            const Symbol* method_symbol = symbol_table.lookup(expression->method_symbol_id);
+            const std::string& method_identifier = StringPool::get().lookup(method_symbol->identifier_id);
+            std::println("{}{}Symbol: {}", indent, item_prefix, method_identifier);
+        }
+        print_node(expression->expression, "", indent, true);
     }
 
     void ASTPrintPass::print_variable_expression(const VariableExpression* expression, const std::string& indent) const {

@@ -22,7 +22,6 @@ namespace kepler {
             case LinkageKind::ExportExtern:
                 return llvm::Function::ExternalLinkage;
         }
-
         KPL_ASSERT_UNREACHABLE("Missing llvm linkage type mapping for linkage kind '{}'", static_cast<int>(linkage_kind));
     }
 

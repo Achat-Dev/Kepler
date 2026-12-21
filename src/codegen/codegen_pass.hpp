@@ -19,10 +19,9 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/expressions/variable_expression.hpp"
 #include "ast/function.hpp"
 #include "ast/prototype.hpp"
@@ -120,10 +119,9 @@ namespace kepler {
         CodegenResult create_call(SymbolId prototype_symbol_id,
             const std::vector<Expression*>& arguments,
             const std::string& prototype_identifier);
-        CodegenResult codegen_logical_negation_expression(const LogicalNegationExpression* expression);
-        CodegenResult codegen_mathematical_negation_expression(const MathematicalNegationExpression* expression);
         CodegenResult codegen_member_expression(const MemberExpression* expression);
         CodegenResult codegen_object_initializer_expression(const ObjectInitializerExpression* expression);
+        CodegenResult codegen_unary_expression(const UnaryExpression* expression);
         CodegenResult codegen_variable_expression(const VariableExpression* expression);
 
         // Operation creation
@@ -144,6 +142,8 @@ namespace kepler {
         llvm::Value* create_cast_to_bool(llvm::Value* value, const Type* original_type);
         llvm::Value* create_cast_to_f32(llvm::Value* value, const Type* original_type);
         llvm::Value* create_cast_to_f64(llvm::Value* value, const Type* original_type);
+        llvm::Value* create_lneg(llvm::Value* value);
+        llvm::Value* create_mneg(llvm::Value* value, const Type* type);
 
         template <typename T>
         llvm::Value* create_cast_float_to_int(llvm::Value* value, const Type* original_type, const Type* target_type) {

@@ -18,10 +18,9 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/expressions/variable_expression.hpp"
 #include "ast/extern.hpp"
 #include "ast/function.hpp"
@@ -71,10 +70,9 @@ namespace kepler {
         void print_string_literal_expression(const StringLiteralExpression* expression, const std::string& indent) const;
         void print_binary_expression(const BinaryExpression* expression, const std::string& indent) const;
         void print_call_expression(const CallExpression* expression, const std::string& indent) const;
-        void print_logical_negation_expression(const LogicalNegationExpression* expression, const std::string& indent) const;
-        void print_mathematical_negation_expression(const MathematicalNegationExpression* expression, const std::string& indent) const;
         void print_member_expression(const MemberExpression* expression, std::string indent) const;
         void print_object_initializer_expression(const ObjectInitializerExpression* expression, std::string indent) const;
+        void print_unary_expression(const UnaryExpression* expression, const std::string& indent) const;
         void print_variable_expression(const VariableExpression* expression, const std::string& indent) const;
         void print_body(const NodeBody& body, const std::string& prefix, std::string indent, bool is_last) const;
     };

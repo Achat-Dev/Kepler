@@ -15,10 +15,9 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/expressions/variable_expression.hpp"
 #include "diagnostics/diagnostic.hpp"
 #include "diagnostics/source_location.hpp"
@@ -288,7 +287,7 @@ namespace kepler {
         return expression;
     }
 
-    LogicalNegationExpression* Parser::parse_logical_negation() {
+    UnaryExpression* Parser::parse_logical_negation() {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);
         KPL_ASSERT_THAT(current_token->token_kind == TokenKind::ExclamationMark,
@@ -314,10 +313,10 @@ namespace kepler {
         if (!expression) {
             return nullptr;
         }
-        return allocator->allocate<LogicalNegationExpression>(expression, negation_source_location);
+        return allocator->allocate<UnaryExpression>(UnaryOperatorKind::LogicalNegation, expression, negation_source_location);
     }
 
-    MathematicalNegationExpression* Parser::parse_mathematical_negation() {
+    UnaryExpression* Parser::parse_mathematical_negation() {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);
         KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Operator,
@@ -360,7 +359,7 @@ namespace kepler {
         if (!expression) {
             return nullptr;
         }
-        return allocator->allocate<MathematicalNegationExpression>(expression, negation_source_location);
+        return allocator->allocate<UnaryExpression>(UnaryOperatorKind::MathematicalNegation, expression, negation_source_location);
     }
 
     // TODO (improvement): Allow trailing commas

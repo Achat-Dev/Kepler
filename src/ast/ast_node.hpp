@@ -38,10 +38,9 @@ namespace kepler {
         StringLiteralExpression,
         BinaryExpression,
         CallExpression,
-        LogicalNegationExpression,
-        MathematicalNegationExpression,
         MemberExpression,
         ObjectInitializerExpression,
+        UnaryExpression,
         VariableExpression,
     };
 
@@ -120,18 +119,15 @@ struct std::formatter<kepler::ASTNodeKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("BinaryExpression", ctx);
             case kepler::ASTNodeKind::CallExpression:
                 return std::formatter<std::string>::format("CallExpression", ctx);
-            case kepler::ASTNodeKind::LogicalNegationExpression:
-                return std::formatter<std::string>::format("LogicalNegationExpression", ctx);
-            case kepler::ASTNodeKind::MathematicalNegationExpression:
-                return std::formatter<std::string>::format("MathematicalNegationExpression", ctx);
             case kepler::ASTNodeKind::MemberExpression:
                 return std::formatter<std::string>::format("MemberExpression", ctx);
             case kepler::ASTNodeKind::ObjectInitializerExpression:
                 return std::formatter<std::string>::format("ObjectInitializerExpression", ctx);
+            case kepler::ASTNodeKind::UnaryExpression:
+                return std::formatter<std::string>::format("UnaryExpression", ctx);
             case kepler::ASTNodeKind::VariableExpression:
                 return std::formatter<std::string>::format("VariableExpression", ctx);
         }
-
         KPL_ASSERT_UNREACHABLE("Missing format implementation for ast node kind '{}'", static_cast<int>(node_kind));
     }
 };
@@ -148,7 +144,6 @@ struct std::formatter<kepler::LinkageKind> : std::formatter<std::string> {
             case kepler::LinkageKind::ExportExtern:
                 return std::formatter<std::string>::format("Export (external)", ctx);
         }
-
         KPL_ASSERT_UNREACHABLE("Missing format implementation for linkage kind '{}'", static_cast<int>(linkage_kind));
     }
 };

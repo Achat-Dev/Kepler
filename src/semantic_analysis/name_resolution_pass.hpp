@@ -14,10 +14,9 @@
 #include "ast/ast_pass.hpp"
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/expressions/variable_expression.hpp"
 #include "ast/extern.hpp"
 #include "ast/function.hpp"
@@ -97,10 +96,9 @@ namespace kepler {
         NameResolutionResult resolve_variable_definition_statement(VariableDefinitionStatement* statement) const;
         NameResolutionResult resolve_binary_expression(BinaryExpression* expression) const;
         NameResolutionResult resolve_call_expression(CallExpression* expression) const;
-        NameResolutionResult resolve_logical_negation_expression(LogicalNegationExpression* expression) const;
-        NameResolutionResult resolve_mathematical_negation_expression(MathematicalNegationExpression* expression) const;
         NameResolutionResult resolve_member_expression(MemberExpression* expression) const;
         NameResolutionResult resolve_object_initializer_expression(ObjectInitializerExpression* expression) const;
+        NameResolutionResult resolve_unary_expression(UnaryExpression* expression) const;
         NameResolutionResult resolve_variable_expression(VariableExpression* expression, SymbolId variable_symbol_id) const;
 
         std::expected<TypeSymbol*, Diagnostic> resolve_type_identifier_to_type_symbol(StringId type_identifier_id) const;

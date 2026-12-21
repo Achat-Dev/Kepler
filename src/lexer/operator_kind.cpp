@@ -109,8 +109,9 @@ namespace kepler {
     bool is_overridable_operator(UnaryOperatorKind operator_kind) {
         switch (operator_kind) {
             case UnaryOperatorKind::MathematicalNegation:
-            case UnaryOperatorKind::LogicalNegation:
                 return true;
+            case UnaryOperatorKind::LogicalNegation:
+                return false;
         }
         KPL_ASSERT_UNREACHABLE("Missing is overloadable operator implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
     }

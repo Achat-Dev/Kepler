@@ -13,9 +13,8 @@
 #include "ast/ast_node.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/extern.hpp"
 #include "ast/function.hpp"
 #include "ast/prototype.hpp"
@@ -95,8 +94,8 @@ namespace kepler {
         Expression* parse_parenthesis();
         Expression* parse_identifier_expression();
         CallExpression* parse_call(std::optional<IdentifierPath> module_path, IdentifierPath callee_identifier);
-        LogicalNegationExpression* parse_logical_negation();
-        MathematicalNegationExpression* parse_mathematical_negation();
+        UnaryExpression* parse_logical_negation();
+        UnaryExpression* parse_mathematical_negation();
         ObjectInitializerExpression* parse_object_initializer();
 
         // Statements

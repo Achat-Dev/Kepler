@@ -17,10 +17,9 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/expressions/variable_expression.hpp"
 #include "ast/function.hpp"
 #include "ast/prototype.hpp"
@@ -120,14 +119,12 @@ namespace kepler {
                 return typecheck_binary_expression(static_cast<BinaryExpression*>(node), requested_type_id);
             case ASTNodeKind::CallExpression:
                 return typecheck_call_expression(static_cast<CallExpression*>(node), requested_type_id);
-            case ASTNodeKind::LogicalNegationExpression:
-                return typecheck_logical_negation_expression(static_cast<LogicalNegationExpression*>(node), requested_type_id);
-            case ASTNodeKind::MathematicalNegationExpression:
-                return typecheck_mathematical_negation_expression(static_cast<MathematicalNegationExpression*>(node), requested_type_id);
             case ASTNodeKind::MemberExpression:
                 return typecheck_member_expression(static_cast<MemberExpression*>(node), requested_type_id);
             case ASTNodeKind::ObjectInitializerExpression:
                 return typecheck_object_initializer_expression(static_cast<ObjectInitializerExpression*>(node), requested_type_id);
+            case ASTNodeKind::UnaryExpression:
+                return typecheck_unary_expression(static_cast<UnaryExpression*>(node), requested_type_id);
             case ASTNodeKind::VariableExpression:
                 return typecheck_variable_expression(static_cast<VariableExpression*>(node), requested_type_id);
         }
@@ -801,11 +798,11 @@ namespace kepler {
                     if (node_kind == ASTNodeKind::IntegerLiteralExpression) {
                         matching_call_candidate.literal_type_ids_to_update.emplace(i, parameter_type_id);
                         argument_can_be_adjusted = true;
-                    } else if (node_kind == ASTNodeKind::MathematicalNegationExpression) {
-                        const MathematicalNegationExpression* mathematical_negation_expression =
-                            static_cast<const MathematicalNegationExpression*>(arguments[i]);
-                        const ASTNodeKind negated_expression_node_kind = mathematical_negation_expression->expression->node_kind;
-                        if (negated_expression_node_kind == ASTNodeKind::IntegerLiteralExpression) {
+                    } else if (node_kind == ASTNodeKind::UnaryExpression) {
+                        const UnaryExpression* unary_expression = static_cast<const UnaryExpression*>(arguments[i]);
+                        const bool is_mathematical_negation = unary_expression->operator_kind == UnaryOperatorKind::MathematicalNegation;
+                        const bool is_integer_literal = unary_expression->expression->node_kind == ASTNodeKind::IntegerLiteralExpression;
+                        if (is_mathematical_negation && is_integer_literal) {
                             matching_call_candidate.literal_type_ids_to_update.emplace(i, parameter_type_id);
                             argument_can_be_adjusted = true;
                         }
@@ -817,15 +814,13 @@ namespace kepler {
                     if (node_kind == ASTNodeKind::IntegerLiteralExpression || node_kind == ASTNodeKind::FloatingPointLiteralExpression) {
                         matching_call_candidate.literal_type_ids_to_update.emplace(i, parameter_type_id);
                         argument_can_be_adjusted = true;
-                    } else if (node_kind == ASTNodeKind::MathematicalNegationExpression) {
-                        const MathematicalNegationExpression* mathematical_negation_expression =
-                            static_cast<const MathematicalNegationExpression*>(arguments[i]);
-                        const ASTNodeKind negated_expression_node_kind = mathematical_negation_expression->expression->node_kind;
-                        // clang-format off
-                        if (negated_expression_node_kind == ASTNodeKind::IntegerLiteralExpression
-                            || negated_expression_node_kind == ASTNodeKind::FloatingPointLiteralExpression)
-                        {
-                            // clang-format on
+                    } else if (node_kind == ASTNodeKind::UnaryExpression) {
+                        const UnaryExpression* unary_expression = static_cast<const UnaryExpression*>(arguments[i]);
+                        const bool is_mathematical_negation = unary_expression->operator_kind == UnaryOperatorKind::MathematicalNegation;
+                        const ASTNodeKind negated_expression_node_kind = unary_expression->expression->node_kind;
+                        const bool is_integer_literal = negated_expression_node_kind == ASTNodeKind::IntegerLiteralExpression;
+                        const bool is_floating_point_literal = negated_expression_node_kind == ASTNodeKind::FloatingPointLiteralExpression;
+                        if (is_mathematical_negation && (is_integer_literal || is_floating_point_literal)) {
                             matching_call_candidate.literal_type_ids_to_update.emplace(i, parameter_type_id);
                             argument_can_be_adjusted = true;
                         }
@@ -853,7 +848,8 @@ namespace kepler {
     }
 
     // clang-format off
-    void TypeCheckPass::update_call_argument_target_types(const std::unordered_map<uint32_t, TypeId>& argument_indices_to_update,
+    void TypeCheckPass::update_call_argument_target_types(const std::unordered_map<uint32_t,
+        TypeId>& argument_indices_to_update,
         const std::vector<Expression*>& arguments)
     {
         // clang-format on
@@ -866,20 +862,23 @@ namespace kepler {
                 static_cast<IntegerLiteralExpression*>(argument)->target_type_id = target_type_id;
             } else if (argument->node_kind == ASTNodeKind::FloatingPointLiteralExpression) {
                 static_cast<FloatingPointLiteralExpression*>(argument)->target_type_id = target_type_id;
-            } else if (argument->node_kind == ASTNodeKind::MathematicalNegationExpression) {
-                MathematicalNegationExpression* mathematical_negation_expression = static_cast<MathematicalNegationExpression*>(argument);
-                const ASTNodeKind negated_node_kind = mathematical_negation_expression->expression->node_kind;
-                if (negated_node_kind == ASTNodeKind::IntegerLiteralExpression) {
-                    static_cast<IntegerLiteralExpression*>(mathematical_negation_expression->expression)->target_type_id = target_type_id;
-                } else if (negated_node_kind == ASTNodeKind::FloatingPointLiteralExpression) {
-                    static_cast<FloatingPointLiteralExpression*>(mathematical_negation_expression->expression)->target_type_id = target_type_id;
-                } else {
-                    KPL_ASSERT_UNREACHABLE("Expected negated integer or floating point literal, received '{}'", negated_node_kind);
+            } else if (argument->node_kind == ASTNodeKind::UnaryExpression) {
+                UnaryExpression* unary_expression = static_cast<UnaryExpression*>(argument);
+                const bool is_mathematical_negation = unary_expression->operator_kind == UnaryOperatorKind::MathematicalNegation;
+                const ASTNodeKind negated_node_kind = unary_expression->expression->node_kind;
+                if (is_mathematical_negation) {
+                    // Set the target type of number literals if it's a mathematical negation
+                    if (negated_node_kind == ASTNodeKind::IntegerLiteralExpression) {
+                        static_cast<IntegerLiteralExpression*>(unary_expression->expression)->target_type_id = target_type_id;
+                    } else if (negated_node_kind == ASTNodeKind::FloatingPointLiteralExpression) {
+                        static_cast<FloatingPointLiteralExpression*>(unary_expression->expression)->target_type_id = target_type_id;
+                    } else {
+                        KPL_ASSERT_UNREACHABLE("Expected negated integer or floating point literal, received '{}'", negated_node_kind);
+                    }
                 }
-                mathematical_negation_expression->target_type_id = target_type_id;
+                unary_expression->target_type_id = target_type_id;
             } else {
-                KPL_ASSERT_UNREACHABLE("Expected integer or floating point literal or mathematical negation, received '{}'",
-                    argument->node_kind);
+                KPL_ASSERT_UNREACHABLE("Expected integer or floating point literal or mathematical negation, received '{}'", argument->node_kind);
             }
         }
     }
@@ -921,101 +920,6 @@ namespace kepler {
         // It's a builtin cast
         expression->cast_data.is_builtin_cast = true;
         expression->cast_data.original_argument_type_id = original_argument_type->id;
-    }
-
-    TypeCheckResult TypeCheckPass::typecheck_logical_negation_expression(LogicalNegationExpression* expression, TypeId requested_type_id) {
-        KPL_ASSERT_NOT_NULLPTR(expression);
-        KPL_ASSERT_NOT_NULLPTR(expression->expression);
-        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        const TypeId bool_type_id = get_builtin_type_id(TypeKind::Bool);
-        if (requested_type_id != bool_type_id && requested_type_id != TypeId::invalid()) {
-            expression->node_kind = ASTNodeKind::Poison;
-            return {.status = TypeCheckResult::Status::PoisonedWithoutDiagnostic, .type_id = bool_type_id};
-        }
-
-        const TypeCheckResult typecheck_result = typecheck_node(expression->expression, TypeId::invalid());
-        KPL_ASSERT_THAT(typecheck_result.status != TypeCheckResult::Status::PoisonedWithoutDiagnostic);
-        if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithDiagnostic) {
-            expression->node_kind = ASTNodeKind::Poison;
-            return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
-        }
-        if (typecheck_result.type_id != bool_type_id) {
-            const std::string message = std::format("Logical negation of type '{}' is not supported", *type_table.lookup(typecheck_result.type_id));
-            diagnostic_sink.report(DiagnosticCode::UnsupportedLogicalNegationType, std::move(message), expression->expression->source_location);
-        }
-        return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = bool_type_id};
-    }
-
-    TypeCheckResult TypeCheckPass::typecheck_mathematical_negation_expression(MathematicalNegationExpression* expression, TypeId requested_type_id) {
-        KPL_ASSERT_NOT_NULLPTR(expression);
-        KPL_ASSERT_NOT_NULLPTR(expression->expression);
-        KPL_ASSERT_THAT(expression->target_type_id == TypeId::invalid());
-        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        TypeCheckResult typecheck_result;
-        if (expression->expression->node_kind == ASTNodeKind::IntegerLiteralExpression) {
-            typecheck_result = typecheck_integer_literal_expression(static_cast<IntegerLiteralExpression*>(expression->expression),
-                requested_type_id,
-                true);
-        } else {
-            typecheck_result = typecheck_node(expression->expression, requested_type_id);
-        }
-        if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithDiagnostic) {
-            expression->node_kind = ASTNodeKind::Poison;
-            return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
-        }
-        KPL_ASSERT_THAT(typecheck_result.type_id != TypeId::invalid());
-        expression->target_type_id = typecheck_result.type_id;
-
-        // Collect candidate symbols
-        const Type* target_type = type_table.lookup(typecheck_result.type_id);
-        const Symbol* target_type_symbol = symbol_table.lookup(target_type->symbol_id);
-        KPL_ASSERT_THAT(target_type_symbol->get_symbol_kind() == SymbolKind::Type);
-        const TypeSymbol* target_type_type_symbol = static_cast<const TypeSymbol*>(target_type_symbol);
-        const std::string& target_type_identifier = StringPool::get().lookup(target_type->identifier_id);
-        const std::string& mneg_identifier = StringPool::get().lookup(get_operator_identifier_id(UnaryOperatorKind::MathematicalNegation));
-        const StringId mneg_identifier_id = StringPool::get().store(target_type_identifier + "." + mneg_identifier);
-        std::vector<SymbolId> candidate_symbol_ids;
-        for (SymbolId method_symbol_id : target_type_type_symbol->method_symbol_ids) {
-            KPL_ASSERT_THAT(method_symbol_id != SymbolId::invalid());
-            const Symbol* method_symbol = symbol_table.lookup(method_symbol_id);
-            if (method_symbol->identifier_id == mneg_identifier_id) {
-                candidate_symbol_ids.push_back(method_symbol_id);
-            }
-        }
-
-        // Find matching prototype symbol to call
-        const std::vector<TypeId> argument_type_ids = {typecheck_result.type_id};
-        const std::vector<Expression*> arguments = {expression->expression};
-        const auto method_symbol_id = find_matching_prototype_symbol(requested_type_id,
-            candidate_symbol_ids,
-            arguments,
-            argument_type_ids);
-        if (!method_symbol_id.has_value()) {
-            const Diagnostic& diagnostic = method_symbol_id.error();
-            if (diagnostic.code == DiagnosticCode::NoMatchingSymbolCandidates) {
-                const std::string message = std::format("No implementation of unary operator '-' for type '{}'", *target_type);
-                diagnostic_sink.report(DiagnosticCode::NoOperatorImplementation, std::move(message), expression->source_location);
-            } else if (diagnostic.code == DiagnosticCode::MultipleMatchingSymbolCandidates) {
-                const std::string message = std::format("Multiple implementations of unary operator '-' for type '{}' found:\n{}",
-                    *target_type,
-                    std::move(diagnostic.message));
-                diagnostic_sink.report(DiagnosticCode::MultipleOperatorImplementations, std::move(message), expression->source_location);
-            } else {
-                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), expression->source_location);
-            }
-            expression->node_kind = ASTNodeKind::Poison;
-            return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
-        }
-        KPL_ASSERT_THAT(method_symbol_id.value() != SymbolId::invalid());
-        expression->method_symbol_id = method_symbol_id.value();
-
-        // If the data type supports mathematical negation but the typecheck didn't report a diagnostic we have to propagate that
-        // because this ast node doesn't know a proper diagnostic
-        if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithoutDiagnostic) {
-            expression->node_kind = ASTNodeKind::Poison;
-            return {.status = TypeCheckResult::Status::PoisonedWithoutDiagnostic, .type_id = typecheck_result.type_id};
-        }
-        return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = typecheck_result.type_id};
     }
 
     TypeCheckResult TypeCheckPass::typecheck_member_expression(MemberExpression* expression, TypeId requested_type_id) const {
@@ -1105,6 +1009,81 @@ namespace kepler {
             return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
         }
         return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = target_type_id};
+    }
+
+    TypeCheckResult TypeCheckPass::typecheck_unary_expression(UnaryExpression* expression, TypeId requested_type_id) {
+        KPL_ASSERT_NOT_NULLPTR(expression);
+        KPL_ASSERT_NOT_NULLPTR(expression->expression);
+        KPL_ASSERT_THAT(expression->target_type_id == TypeId::invalid());
+        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
+        TypeCheckResult typecheck_result;
+        const bool is_mathematical_negation = expression->operator_kind == UnaryOperatorKind::MathematicalNegation;
+        const bool is_integer_literal = expression->expression->node_kind == ASTNodeKind::IntegerLiteralExpression;
+        if (is_mathematical_negation && is_integer_literal) {
+            typecheck_result = typecheck_integer_literal_expression(static_cast<IntegerLiteralExpression*>(expression->expression),
+                requested_type_id,
+                true);
+        } else {
+            typecheck_result = typecheck_node(expression->expression, requested_type_id);
+        }
+        if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithDiagnostic) {
+            expression->node_kind = ASTNodeKind::Poison;
+            return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
+        }
+        KPL_ASSERT_THAT(typecheck_result.type_id != TypeId::invalid());
+        expression->target_type_id = typecheck_result.type_id;
+
+        // Collect candidate symbols
+        const Type* target_type = type_table.lookup(typecheck_result.type_id);
+        const Symbol* target_type_symbol = symbol_table.lookup(target_type->symbol_id);
+        KPL_ASSERT_THAT(target_type_symbol->get_symbol_kind() == SymbolKind::Type);
+        const TypeSymbol* target_type_type_symbol = static_cast<const TypeSymbol*>(target_type_symbol);
+        const std::string& target_type_identifier = StringPool::get().lookup(target_type->identifier_id);
+        const std::string& operator_identifier = StringPool::get().lookup(get_operator_identifier_id(expression->operator_kind));
+        const StringId method_identifier_id = StringPool::get().store(target_type_identifier + "." + operator_identifier);
+        std::vector<SymbolId> candidate_symbol_ids;
+        for (SymbolId method_symbol_id : target_type_type_symbol->method_symbol_ids) {
+            KPL_ASSERT_THAT(method_symbol_id != SymbolId::invalid());
+            const Symbol* method_symbol = symbol_table.lookup(method_symbol_id);
+            if (method_symbol->identifier_id == method_identifier_id) {
+                candidate_symbol_ids.push_back(method_symbol_id);
+            }
+        }
+
+        // Find matching prototype symbol to call
+        const std::vector<TypeId> argument_type_ids = {typecheck_result.type_id};
+        const std::vector<Expression*> arguments = {expression->expression};
+        const auto method_symbol_id = find_matching_prototype_symbol(requested_type_id,
+            candidate_symbol_ids,
+            arguments,
+            argument_type_ids);
+        if (!method_symbol_id.has_value()) {
+            const Diagnostic& diagnostic = method_symbol_id.error();
+            if (diagnostic.code == DiagnosticCode::NoMatchingSymbolCandidates) {
+                const std::string message = std::format("No implementation of unary operator '{}' for type '{}'", expression->operator_kind, *target_type);
+                diagnostic_sink.report(DiagnosticCode::NoOperatorImplementation, std::move(message), expression->source_location);
+            } else if (diagnostic.code == DiagnosticCode::MultipleMatchingSymbolCandidates) {
+                const std::string message = std::format("Multiple implementations of unary operator '{}' for type '{}' found:\n{}",
+                    expression->operator_kind,
+                    *target_type,
+                    std::move(diagnostic.message));
+                diagnostic_sink.report(DiagnosticCode::MultipleOperatorImplementations, std::move(message), expression->source_location);
+            } else {
+                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), expression->source_location);
+            }
+            expression->node_kind = ASTNodeKind::Poison;
+            return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
+        }
+        KPL_ASSERT_THAT(method_symbol_id.value() != SymbolId::invalid());
+        expression->method_symbol_id = method_symbol_id.value();
+
+        // If the data type supports the unary operator but the typecheck didn't report a diagnostic we have to propagate that
+        // because this ast node doesn't know a proper diagnostic
+        if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithoutDiagnostic) {
+            expression->node_kind = ASTNodeKind::Poison;
+            return {.status = TypeCheckResult::Status::PoisonedWithoutDiagnostic, .type_id = typecheck_result.type_id};
+        }
+        return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = typecheck_result.type_id};
     }
 
     TypeCheckResult TypeCheckPass::typecheck_variable_expression(VariableExpression* expression, TypeId requested_type_id) const {

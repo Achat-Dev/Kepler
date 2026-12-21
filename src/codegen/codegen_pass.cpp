@@ -17,10 +17,9 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
-#include "ast/expressions/logical_negation_expression.hpp"
-#include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
+#include "ast/expressions/unary_expression.hpp"
 #include "ast/expressions/variable_expression.hpp"
 #include "ast/extern.hpp"
 #include "ast/function.hpp"
@@ -395,10 +394,8 @@ namespace kepler {
                 return codegen_binary_expression(static_cast<const BinaryExpression*>(node));
             case ASTNodeKind::CallExpression:
                 return codegen_call_expression(static_cast<const CallExpression*>(node));
-            case ASTNodeKind::LogicalNegationExpression:
-                return codegen_logical_negation_expression(static_cast<const LogicalNegationExpression*>(node));
-            case ASTNodeKind::MathematicalNegationExpression:
-                return codegen_mathematical_negation_expression(static_cast<const MathematicalNegationExpression*>(node));
+            case ASTNodeKind::UnaryExpression:
+                return codegen_unary_expression(static_cast<const UnaryExpression*>(node));
             case ASTNodeKind::MemberExpression:
                 return codegen_member_expression(static_cast<const MemberExpression*>(node));
             case ASTNodeKind::ObjectInitializerExpression:
@@ -864,40 +861,6 @@ namespace kepler {
         return {.llvm_value = value, .returns = false};
     }
 
-    CodegenResult CodegenPass::codegen_logical_negation_expression(const LogicalNegationExpression* expression) {
-        KPL_ASSERT_NOT_NULLPTR(expression);
-        KPL_ASSERT_NOT_NULLPTR(expression->expression);
-        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        const CodegenResult codegen_result = codegen_node(expression->expression);
-        KPL_ASSERT_NOT_NULLPTR(codegen_result.llvm_value);
-        llvm::Value* value = builder.CreateNot(codegen_result.llvm_value);
-        return {.llvm_value = value, .returns = false};
-    }
-
-    CodegenResult CodegenPass::codegen_mathematical_negation_expression(const MathematicalNegationExpression* expression) {
-        KPL_ASSERT_NOT_NULLPTR(expression);
-        KPL_ASSERT_NOT_NULLPTR(expression->expression);
-        KPL_ASSERT_THAT(expression->target_type_id != TypeId::invalid());
-        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        if (expression->method_symbol_id != SymbolId::invalid()) {
-            const Symbol* operator_method_symbol = symbol_table.lookup(expression->method_symbol_id);
-            if (!operator_method_symbol->is_builtin) {
-                const std::vector<Expression*> arguments{expression->expression};
-                return create_call(expression->method_symbol_id, arguments, StringPool::get().lookup(operator_method_symbol->identifier_id));
-            }
-        }
-
-        const CodegenResult codegen_result = codegen_node(expression->expression);
-        KPL_ASSERT_NOT_NULLPTR(codegen_result.llvm_value);
-        const Type* target_type = type_table.lookup(expression->target_type_id);
-        if (is_integer_type(target_type)) {
-            return {.llvm_value = builder.CreateNeg(codegen_result.llvm_value), .returns = false};
-        } else if (is_floating_point_type(target_type)) {
-            return {.llvm_value = builder.CreateFNeg(codegen_result.llvm_value), .returns = false};
-        }
-        KPL_ASSERT_UNREACHABLE("Missing create mathematical negation implementation for type '{}'", *target_type);
-    }
-
     CodegenResult CodegenPass::codegen_member_expression(const MemberExpression* expression) {
         KPL_ASSERT_NOT_NULLPTR(expression);
         KPL_ASSERT_THAT(!expression->access_data.empty());
@@ -943,6 +906,31 @@ namespace kepler {
             llvm_value = builder.CreateInsertValue(llvm_value, codegen_result.llvm_value, {field_index});
         }
         return {.llvm_value = llvm_value, .returns = false};
+    }
+
+    CodegenResult CodegenPass::codegen_unary_expression(const UnaryExpression* expression) {
+        KPL_ASSERT_NOT_NULLPTR(expression);
+        KPL_ASSERT_NOT_NULLPTR(expression->expression);
+        KPL_ASSERT_THAT(expression->target_type_id != TypeId::invalid());
+        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
+        if (expression->method_symbol_id != SymbolId::invalid()) {
+            const Symbol* operator_method_symbol = symbol_table.lookup(expression->method_symbol_id);
+            if (!operator_method_symbol->is_builtin) {
+                const std::vector<Expression*> arguments{expression->expression};
+                return create_call(expression->method_symbol_id, arguments, StringPool::get().lookup(operator_method_symbol->identifier_id));
+            }
+        }
+
+        const CodegenResult codegen_result = codegen_node(expression->expression);
+        KPL_ASSERT_NOT_NULLPTR(codegen_result.llvm_value);
+        const Type* target_type = type_table.lookup(expression->target_type_id);
+        switch (expression->operator_kind) {
+            case UnaryOperatorKind::LogicalNegation:
+                return {.llvm_value = create_lneg(codegen_result.llvm_value), .returns = false};
+            case UnaryOperatorKind::MathematicalNegation:
+                return {.llvm_value = create_mneg(codegen_result.llvm_value, target_type), .returns = false};
+        }
+        KPL_ASSERT_UNREACHABLE("Missing codegen implementation for unary operator kind '{}'", static_cast<int>(expression->operator_kind));
     }
 
     CodegenResult CodegenPass::codegen_variable_expression(const VariableExpression* expression) {
@@ -1203,6 +1191,22 @@ namespace kepler {
             return builder.CreateFPExt(value, llvm::Type::getDoubleTy(context));
         }
         KPL_ASSERT_UNREACHABLE("Missing create cast to f64 implementation for original type '{}'", *original_type);
+    }
+
+    llvm::Value* CodegenPass::create_lneg(llvm::Value* value) {
+        KPL_ASSERT_NOT_NULLPTR(value);
+        return builder.CreateNot(value);
+    }
+
+    llvm::Value* CodegenPass::create_mneg(llvm::Value* value, const Type* type) {
+        KPL_ASSERT_NOT_NULLPTR(value);
+        KPL_ASSERT_NOT_NULLPTR(type);
+        if (is_integer_type(type)) {
+            return builder.CreateNeg(value);
+        } else if (is_floating_point_type(type)) {
+            return builder.CreateFNeg(value);
+        }
+        KPL_ASSERT_UNREACHABLE("Missing create mathematical negation implementation for type '{}'", *type);
     }
 
 }
