@@ -17,6 +17,7 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -394,6 +395,8 @@ namespace kepler {
                 return codegen_binary_expression(static_cast<const BinaryExpression*>(node));
             case ASTNodeKind::CallExpression:
                 return codegen_call_expression(static_cast<const CallExpression*>(node));
+            case ASTNodeKind::LogicalNegationExpression:
+                return codegen_logical_negation_expression(static_cast<const LogicalNegationExpression*>(node));
             case ASTNodeKind::MathematicalNegationExpression:
                 return codegen_mathematical_negation_expression(static_cast<const MathematicalNegationExpression*>(node));
             case ASTNodeKind::MemberExpression:
@@ -858,6 +861,16 @@ namespace kepler {
 #else
         value = builder.CreateCall(llvm_function_callee, std::move(arg_values));
 #endif
+        return {.llvm_value = value, .returns = false};
+    }
+
+    CodegenResult CodegenPass::codegen_logical_negation_expression(const LogicalNegationExpression* expression) {
+        KPL_ASSERT_NOT_NULLPTR(expression);
+        KPL_ASSERT_NOT_NULLPTR(expression->expression);
+        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
+        const CodegenResult codegen_result = codegen_node(expression->expression);
+        KPL_ASSERT_NOT_NULLPTR(codegen_result.llvm_value);
+        llvm::Value* value = builder.CreateNot(codegen_result.llvm_value);
         return {.llvm_value = value, .returns = false};
     }
 

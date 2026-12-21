@@ -33,6 +33,7 @@ namespace kepler {
         DoubleColon,
         Assignment,
         Variadic,
+        ExclamationMark,
 
         // Primary
         Identifier,
@@ -83,6 +84,7 @@ template <>
 struct std::formatter<kepler::TokenKind> : std::formatter<std::string> {
     auto format(const kepler::TokenKind& token_kind, std::format_context& ctx) const {
         switch (token_kind) {
+            // Meta
             case kepler::TokenKind::Newline:
                 return std::formatter<std::string>::format("Newline", ctx);
             case kepler::TokenKind::EndOfFile:
@@ -107,6 +109,18 @@ struct std::formatter<kepler::TokenKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("=", ctx);
             case kepler::TokenKind::Variadic:
                 return std::formatter<std::string>::format("...", ctx);
+            case kepler::TokenKind::ExclamationMark:
+                return std::formatter<std::string>::format("!", ctx);
+
+            // Primary
+            case kepler::TokenKind::Identifier:
+                return std::formatter<std::string>::format("identifier", ctx);
+            case kepler::TokenKind::Operator:
+                return std::formatter<std::string>::format("operator", ctx);
+            case kepler::TokenKind::Literal:
+                return std::formatter<std::string>::format("literal", ctx);
+
+            // Keywords
             case kepler::TokenKind::Module:
                 return std::formatter<std::string>::format("module", ctx);
             case kepler::TokenKind::Import:
@@ -129,12 +143,6 @@ struct std::formatter<kepler::TokenKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("elseif", ctx);
             case kepler::TokenKind::For:
                 return std::formatter<std::string>::format("for", ctx);
-            case kepler::TokenKind::Literal:
-                return std::formatter<std::string>::format("literal", ctx);
-            case kepler::TokenKind::Operator:
-                return std::formatter<std::string>::format("operator", ctx);
-            case kepler::TokenKind::Identifier:
-                return std::formatter<std::string>::format("identifier", ctx);
         }
 
         KPL_ASSERT_UNREACHABLE("Missing format implementation for token kind '{}'", static_cast<int>(token_kind));
@@ -157,6 +165,7 @@ struct std::formatter<kepler::Token> : std::formatter<std::string> {
             case kepler::TokenKind::DoubleColon:
             case kepler::TokenKind::Assignment:
             case kepler::TokenKind::Variadic:
+            case kepler::TokenKind::ExclamationMark:
             case kepler::TokenKind::Module:
             case kepler::TokenKind::Import:
             case kepler::TokenKind::Export:

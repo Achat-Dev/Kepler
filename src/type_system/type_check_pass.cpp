@@ -17,6 +17,7 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -119,6 +120,8 @@ namespace kepler {
                 return typecheck_binary_expression(static_cast<BinaryExpression*>(node), requested_type_id);
             case ASTNodeKind::CallExpression:
                 return typecheck_call_expression(static_cast<CallExpression*>(node), requested_type_id);
+            case ASTNodeKind::LogicalNegationExpression:
+                return typecheck_logical_negation_expression(static_cast<LogicalNegationExpression*>(node), requested_type_id);
             case ASTNodeKind::MathematicalNegationExpression:
                 return typecheck_mathematical_negation_expression(static_cast<MathematicalNegationExpression*>(node), requested_type_id);
             case ASTNodeKind::MemberExpression:
@@ -918,6 +921,29 @@ namespace kepler {
         // It's a builtin cast
         expression->cast_data.is_builtin_cast = true;
         expression->cast_data.original_argument_type_id = original_argument_type->id;
+    }
+
+    TypeCheckResult TypeCheckPass::typecheck_logical_negation_expression(LogicalNegationExpression* expression, TypeId requested_type_id) {
+        KPL_ASSERT_NOT_NULLPTR(expression);
+        KPL_ASSERT_NOT_NULLPTR(expression->expression);
+        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
+        const TypeId bool_type_id = get_builtin_type_id(TypeKind::Bool);
+        if (requested_type_id != bool_type_id && requested_type_id != TypeId::invalid()) {
+            expression->node_kind = ASTNodeKind::Poison;
+            return {.status = TypeCheckResult::Status::PoisonedWithoutDiagnostic, .type_id = bool_type_id};
+        }
+
+        const TypeCheckResult typecheck_result = typecheck_node(expression->expression, TypeId::invalid());
+        KPL_ASSERT_THAT(typecheck_result.status != TypeCheckResult::Status::PoisonedWithoutDiagnostic);
+        if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithDiagnostic) {
+            expression->node_kind = ASTNodeKind::Poison;
+            return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
+        }
+        if (typecheck_result.type_id != bool_type_id) {
+            const std::string message = std::format("Logical negation of type '{}' is not supported", *type_table.lookup(typecheck_result.type_id));
+            diagnostic_sink.report(DiagnosticCode::UnsupportedLogicalNegationType, std::move(message), expression->expression->source_location);
+        }
+        return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = bool_type_id};
     }
 
     TypeCheckResult TypeCheckPass::typecheck_mathematical_negation_expression(MathematicalNegationExpression* expression, TypeId requested_type_id) {

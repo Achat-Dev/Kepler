@@ -16,6 +16,7 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -204,6 +205,9 @@ namespace kepler {
                 return;
             case ASTNodeKind::CallExpression:
                 print_call_expression(static_cast<const CallExpression*>(node), indent);
+                return;
+            case ASTNodeKind::LogicalNegationExpression:
+                print_logical_negation_expression(static_cast<const LogicalNegationExpression*>(node), indent);
                 return;
             case ASTNodeKind::MathematicalNegationExpression:
                 print_mathematical_negation_expression(static_cast<const MathematicalNegationExpression*>(node), indent);
@@ -494,6 +498,13 @@ namespace kepler {
             const std::string& symbol_identifier = StringPool::get().lookup(symbol->identifier_id);
             std::println("{}{}Symbol: {}", indent, last_item_prefix, symbol_identifier);
         }
+    }
+
+    void ASTPrintPass::print_logical_negation_expression(const LogicalNegationExpression* expression, const std::string& indent) const {
+        KPL_ASSERT_NOT_NULLPTR(expression);
+        KPL_ASSERT_NOT_NULLPTR(expression->expression);
+        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
+        print_node(expression->expression, "", indent, true);
     }
 
     void ASTPrintPass::print_mathematical_negation_expression(const MathematicalNegationExpression* expression, const std::string& indent) const {

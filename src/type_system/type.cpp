@@ -138,6 +138,8 @@ namespace kepler {
                 bool_identifier_id, BinaryOperatorKind::LogicalAnd, symbol_table);
             create_builtin_operator_method(bool_type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 bool_identifier_id, BinaryOperatorKind::LogicalOr, symbol_table);
+            create_builtin_operator_method(bool_type_id, type_symbol_id, {bool_type_id}, {a_identifier_id},
+                bool_identifier_id, UnaryOperatorKind::LogicalNegation, symbol_table);
 
             // Create cast methods
             const StringId value_identifier_id = StringPool::get().store("value");
@@ -185,8 +187,8 @@ namespace kepler {
                 type_identifier_id, BinaryOperatorKind::Division, symbol_table);
             create_builtin_operator_method(type_id, type_symbol_id, parameter_type_ids, parameter_identifier_ids,
                 type_identifier_id, BinaryOperatorKind::Modulo, symbol_table);
-            create_builtin_operator_method(type_id, type_symbol_id, {type_id}, {a_identifier_id}, type_identifier_id,
-                UnaryOperatorKind::MathematicalNegation, symbol_table);
+            create_builtin_operator_method(type_id, type_symbol_id, {type_id}, {a_identifier_id},
+                type_identifier_id, UnaryOperatorKind::MathematicalNegation, symbol_table);
 
             // Comparison operators
             const TypeId bool_type_id = builtin_type_ids[TypeKind::Bool];

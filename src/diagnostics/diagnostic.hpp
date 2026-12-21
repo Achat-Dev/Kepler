@@ -47,6 +47,7 @@ namespace kepler {
         // -- Parser --
         UnexpectedToken = 400,
         InvalidReturn,
+        InvalidLogicalNegation,
         InvalidMathematicalNegation,
         MissingEndKeyword,
 
@@ -90,6 +91,7 @@ namespace kepler {
         MultipleMainMethods,
         MismatchingLinkageKind,
         InvalidVariadic,
+        UnsupportedLogicalNegationType,
 
         // -- Unsupported --
         Unsupported = 999,

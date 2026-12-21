@@ -38,6 +38,7 @@ namespace kepler {
         std::unordered_map<StringId, UnaryOperatorKind> identifier_id_to_unary_operator_map{
             // -- Mathematical Operators --
             {get_operator_identifier_id(UnaryOperatorKind::MathematicalNegation), UnaryOperatorKind::MathematicalNegation},
+            {get_operator_identifier_id(UnaryOperatorKind::LogicalNegation), UnaryOperatorKind::LogicalNegation},
         };
     }
 
@@ -46,6 +47,8 @@ namespace kepler {
             // -- Mathematical Operators --
             case UnaryOperatorKind::MathematicalNegation:
                 return StringPool::get().store("__mneg");
+            case UnaryOperatorKind::LogicalNegation:
+                return StringPool::get().store("__lneg");
         }
         KPL_ASSERT_UNREACHABLE("Missing operator name id implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
     }
@@ -106,6 +109,7 @@ namespace kepler {
     bool is_overridable_operator(UnaryOperatorKind operator_kind) {
         switch (operator_kind) {
             case UnaryOperatorKind::MathematicalNegation:
+            case UnaryOperatorKind::LogicalNegation:
                 return true;
         }
         KPL_ASSERT_UNREACHABLE("Missing is overloadable operator implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
@@ -137,6 +141,8 @@ namespace kepler {
         switch (operator_kind) {
             case UnaryOperatorKind::MathematicalNegation:
                 return false;
+            case UnaryOperatorKind::LogicalNegation:
+                return true;
         }
         KPL_ASSERT_UNREACHABLE("Missing boolean operator check implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
     }

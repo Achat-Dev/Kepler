@@ -38,6 +38,7 @@ namespace kepler {
         StringLiteralExpression,
         BinaryExpression,
         CallExpression,
+        LogicalNegationExpression,
         MathematicalNegationExpression,
         MemberExpression,
         ObjectInitializerExpression,
@@ -119,6 +120,8 @@ struct std::formatter<kepler::ASTNodeKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("BinaryExpression", ctx);
             case kepler::ASTNodeKind::CallExpression:
                 return std::formatter<std::string>::format("CallExpression", ctx);
+            case kepler::ASTNodeKind::LogicalNegationExpression:
+                return std::formatter<std::string>::format("LogicalNegationExpression", ctx);
             case kepler::ASTNodeKind::MathematicalNegationExpression:
                 return std::formatter<std::string>::format("MathematicalNegationExpression", ctx);
             case kepler::ASTNodeKind::MemberExpression:

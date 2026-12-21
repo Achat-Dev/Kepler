@@ -18,6 +18,7 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -53,7 +54,6 @@ namespace kepler {
         static constexpr char item_prefix[] = " \u251C\u2500 ";
         static constexpr char last_item_prefix[] = " \u2514\u2500 ";
 
-        // TODO (improvement): Some of the const string& arguments could be turned into string_views or const char*, which could avoid some memory overhead
         void print_nodes(const std::vector<ASTNode*>& nodes, const std::string& label, std::string indent, bool is_last) const;
         void print_node(const ASTNode* node, const std::string& prefix, std::string indent, bool is_last) const;
         void print_extern(const Extern* ext, const std::string& indent) const;
@@ -71,6 +71,7 @@ namespace kepler {
         void print_string_literal_expression(const StringLiteralExpression* expression, const std::string& indent) const;
         void print_binary_expression(const BinaryExpression* expression, const std::string& indent) const;
         void print_call_expression(const CallExpression* expression, const std::string& indent) const;
+        void print_logical_negation_expression(const LogicalNegationExpression* expression, const std::string& indent) const;
         void print_mathematical_negation_expression(const MathematicalNegationExpression* expression, const std::string& indent) const;
         void print_member_expression(const MemberExpression* expression, std::string indent) const;
         void print_object_initializer_expression(const ObjectInitializerExpression* expression, std::string indent) const;

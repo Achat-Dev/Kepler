@@ -13,6 +13,7 @@
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -500,6 +501,8 @@ namespace kepler {
                 return resolve_binary_expression(static_cast<BinaryExpression*>(node));
             case ASTNodeKind::CallExpression:
                 return resolve_call_expression(static_cast<CallExpression*>(node));
+            case ASTNodeKind::LogicalNegationExpression:
+                return resolve_logical_negation_expression(static_cast<LogicalNegationExpression*>(node));
             case ASTNodeKind::MathematicalNegationExpression:
                 return resolve_mathematical_negation_expression(static_cast<MathematicalNegationExpression*>(node));
             case ASTNodeKind::MemberExpression:
@@ -780,6 +783,17 @@ namespace kepler {
             }
         }
         return {.poisoned = expression->node_kind == ASTNodeKind::Poison};
+    }
+
+    NameResolutionResult NameResolutionPass::resolve_logical_negation_expression(LogicalNegationExpression* expression) const {
+        KPL_ASSERT_NOT_NULLPTR(expression);
+        KPL_ASSERT_NOT_NULLPTR(expression->expression);
+        KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
+        const NameResolutionResult resolution_result = resolve_node(expression->expression);
+        if (resolution_result.poisoned) {
+            expression->node_kind = ASTNodeKind::Poison;
+        }
+        return resolution_result;
     }
 
     NameResolutionResult NameResolutionPass::resolve_mathematical_negation_expression(MathematicalNegationExpression* expression) const {

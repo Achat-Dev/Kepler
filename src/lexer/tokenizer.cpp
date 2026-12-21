@@ -295,9 +295,10 @@ namespace kepler {
                         .data = BinaryOperatorKind::NotEquals,
                     };
                 } else {
-                    diagnostic_sink.report(DiagnosticCode::Unsupported, "Logical negation with '!' is not supported yet", {file->id, position - 1, 1});
-                    next_char();
-                    return read_next_token();
+                    return {
+                        .token_kind = TokenKind::ExclamationMark,
+                        .source_location = {file->id, position - 1, 1},
+                    };
                 }
             case '"': return read_string_literal();
         }

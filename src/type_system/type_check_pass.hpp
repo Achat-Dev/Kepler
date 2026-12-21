@@ -19,6 +19,7 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -115,6 +116,7 @@ namespace kepler {
         void update_call_argument_target_types(const std::unordered_map<uint32_t, TypeId>& argument_indices_to_update,
             const std::vector<Expression*>& argument_expressions);
         void set_matching_call_candidate(CallExpression* expression, SymbolId candidate_symbol_id, const std::vector<TypeId>& argument_type_ids);
+        TypeCheckResult typecheck_logical_negation_expression(LogicalNegationExpression* expression, TypeId requested_type_id);
         TypeCheckResult typecheck_mathematical_negation_expression(MathematicalNegationExpression* expression, TypeId requested_type_id);
         TypeCheckResult typecheck_member_expression(MemberExpression* expression, TypeId requested_type_id) const;
         TypeCheckResult typecheck_object_initializer_expression(ObjectInitializerExpression* expression, TypeId requested_type_id);

@@ -19,6 +19,7 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -119,6 +120,7 @@ namespace kepler {
         CodegenResult create_call(SymbolId prototype_symbol_id,
             const std::vector<Expression*>& arguments,
             const std::string& prototype_identifier);
+        CodegenResult codegen_logical_negation_expression(const LogicalNegationExpression* expression);
         CodegenResult codegen_mathematical_negation_expression(const MathematicalNegationExpression* expression);
         CodegenResult codegen_member_expression(const MemberExpression* expression);
         CodegenResult codegen_object_initializer_expression(const ObjectInitializerExpression* expression);

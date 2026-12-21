@@ -55,6 +55,7 @@ namespace kepler {
             // -- Parser --
             case DiagnosticCode::UnexpectedToken:
             case DiagnosticCode::InvalidReturn:
+            case DiagnosticCode::InvalidLogicalNegation:
             case DiagnosticCode::InvalidMathematicalNegation:
             case DiagnosticCode::MissingEndKeyword:
 
@@ -94,6 +95,7 @@ namespace kepler {
             case DiagnosticCode::MultipleMainMethods:
             case DiagnosticCode::MismatchingLinkageKind:
             case DiagnosticCode::InvalidVariadic:
+            case DiagnosticCode::UnsupportedLogicalNegationType:
                 return DiagnosticSeverity::Error;
 
             case DiagnosticCode::Unsupported:

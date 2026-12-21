@@ -15,6 +15,7 @@
 #include "ast/expressions/literals/floating_point_literal_expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/literals/string_literal_expression.hpp"
+#include "ast/expressions/logical_negation_expression.hpp"
 #include "ast/expressions/mathematical_negation_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -90,12 +91,14 @@ namespace kepler {
     Expression* Parser::parse_primary() {
         KPL_ASSERT_NOT_NULLPTR(current_token);
         switch (current_token->token_kind) {
+            case TokenKind::ExclamationMark:
+                return parse_logical_negation();
             case TokenKind::Identifier:
                 return parse_identifier_expression();
             case TokenKind::Operator:
                 KPL_ASSERT_THAT(std::holds_alternative<BinaryOperatorKind>(current_token->data));
                 if (std::get<BinaryOperatorKind>(current_token->data) == BinaryOperatorKind::Minus) {
-                    return parse_negative();
+                    return parse_mathematical_negation();
                 }
                 break;
             case TokenKind::Literal:
@@ -285,7 +288,36 @@ namespace kepler {
         return expression;
     }
 
-    MathematicalNegationExpression* Parser::parse_negative() {
+    LogicalNegationExpression* Parser::parse_logical_negation() {
+        KPL_ASSERT_NOT_NULLPTR(allocator);
+        KPL_ASSERT_NOT_NULLPTR(current_token);
+        KPL_ASSERT_THAT(current_token->token_kind == TokenKind::ExclamationMark,
+            "Required token: '{}', received: '{}'",
+            TokenKind::ExclamationMark,
+            current_token->token_kind);
+        const SourceLocation& negation_source_location = current_token->source_location;
+        next_token(true);
+        Expression* expression = nullptr;
+        switch (current_token->token_kind) {
+            case TokenKind::Identifier:
+                expression = parse_identifier_expression();
+                break;
+            case TokenKind::BracketOpen:
+                expression = parse_parenthesis();
+                break;
+            default:
+                const std::string message = std::format("Logical negation of '{}' is not supported", *current_token);
+                diagnostic_sink.report(DiagnosticCode::InvalidLogicalNegation, std::move(message), negation_source_location);
+                recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
+                return nullptr;
+        }
+        if (!expression) {
+            return nullptr;
+        }
+        return allocator->allocate<LogicalNegationExpression>(expression, negation_source_location);
+    }
+
+    MathematicalNegationExpression* Parser::parse_mathematical_negation() {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);
         KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Operator,
@@ -295,7 +327,7 @@ namespace kepler {
         KPL_ASSERT_THAT(std::holds_alternative<BinaryOperatorKind>(current_token->data));
         const BinaryOperatorKind operator_kind = std::get<BinaryOperatorKind>(current_token->data);
         KPL_ASSERT_THAT(operator_kind == BinaryOperatorKind::Minus, "Required operator: '{}', received: '{}'", BinaryOperatorKind::Minus, operator_kind);
-        const SourceLocation& source_location = current_token->source_location;
+        const SourceLocation& negation_source_location = current_token->source_location;
         next_token(true); // eat '-'
         Expression* expression = nullptr;
         switch (current_token->token_kind) {
@@ -310,17 +342,17 @@ namespace kepler {
                 if (std::holds_alternative<double>(current_token->data) || std::holds_alternative<IntegerLiteralTokenData>(current_token->data)) {
                     expression = parse_literal();
                     // Adjust the source location of the literal to include the minus sign
-                    const uint32_t source_location_size = (expression->source_location.position + expression->source_location.size) - source_location.position;
+                    const uint32_t source_location_size = (expression->source_location.position + expression->source_location.size) - negation_source_location.position;
                     expression->source_location = {
                         .file_id = expression->source_location.file_id,
-                        .position = source_location.position,
+                        .position = negation_source_location.position,
                         .size = source_location_size,
                     };
                     break;
                 }
             default:
                 const std::string message = std::format("Mathematical negation of '{}' is not supported", *current_token);
-                diagnostic_sink.report(DiagnosticCode::InvalidMathematicalNegation, message, source_location);
+                diagnostic_sink.report(DiagnosticCode::InvalidMathematicalNegation, std::move(message), negation_source_location);
                 recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
                 return nullptr;
         }
@@ -328,9 +360,10 @@ namespace kepler {
         if (!expression) {
             return nullptr;
         }
-        return allocator->allocate<MathematicalNegationExpression>(expression, source_location);
+        return allocator->allocate<MathematicalNegationExpression>(expression, negation_source_location);
     }
 
+    // TODO (improvement): Allow trailing commas
     ObjectInitializerExpression* Parser::parse_object_initializer() {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);

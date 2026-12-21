@@ -19,6 +19,7 @@ namespace kepler {
 
     enum class UnaryOperatorKind {
         MathematicalNegation,
+        LogicalNegation,
     };
 
     enum class BinaryOperatorKind {
@@ -58,6 +59,8 @@ struct std::formatter<kepler::UnaryOperatorKind> : std::formatter<std::string> {
             // Mathematical Operators
             case kepler::UnaryOperatorKind::MathematicalNegation:
                 return std::formatter<std::string>::format("-", ctx);
+            case kepler::UnaryOperatorKind::LogicalNegation:
+                return std::formatter<std::string>::format("!", ctx);
         }
         KPL_ASSERT_UNREACHABLE("Missing format implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
     }
