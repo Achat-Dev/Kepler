@@ -39,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Crashes because of missing error handling for function calls with mismatching argument counts
 - Compile errors when encountering a duplicate input file
 - Compile errors when emitting object code for files without a `module` statement
+- Linking errors when using math functions
 - Topmost parent module not being imported implicitely (e. g. module `foo::bar::baz` would previously only import `foo::bar` implicitely and not `foo`)
 - Function calls with explicit module paths not searching submodules of own module
 - Wrong "Unknown module '...'" diagnostic when an unknown function was called with a fully qualified module path (e. g. `foo::bar::baz()` would report "Unknown module 'foo::bar'" if `baz()` didn't exist in the module")

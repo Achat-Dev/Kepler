@@ -455,6 +455,7 @@ namespace kepler {
             args.push_back(additional_path.string());
         }
         args.push_back(std::format("-{}", optimization_level));
+        args.push_back("-lm");
         args.push_back("-o");
         args.push_back(output_path.string());
 
