@@ -192,4 +192,21 @@ namespace kepler {
         KPL_ASSERT_UNREACHABLE("Missing get underlying operator kind implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
     }
 
+    BinaryOperatorKind get_binary_operator_kind_from_compound_assignment(CompoundAssignmentKind assignment_kind) {
+        switch (assignment_kind) {
+            case CompoundAssignmentKind::PlusEquals:
+                return BinaryOperatorKind::Plus;
+            case CompoundAssignmentKind::MinusEquals:
+                return BinaryOperatorKind::Minus;
+            case CompoundAssignmentKind::MultiplicationEquals:
+                return BinaryOperatorKind::Multiplication;
+            case CompoundAssignmentKind::DivisionEquals:
+                return BinaryOperatorKind::Division;
+            case CompoundAssignmentKind::ModuloEquals:
+                return BinaryOperatorKind::Modulo;
+        }
+        KPL_ASSERT_UNREACHABLE("Missing get binary operator kind of compound assignment implementation for compound assignment kind '{}'",
+            static_cast<int>(assignment_kind));
+    }
+
 }

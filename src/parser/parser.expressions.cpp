@@ -362,7 +362,6 @@ namespace kepler {
         return allocator->allocate<UnaryExpression>(UnaryOperatorKind::MathematicalNegation, expression, negation_source_location);
     }
 
-    // TODO (improvement): Allow trailing commas
     ObjectInitializerExpression* Parser::parse_object_initializer() {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);

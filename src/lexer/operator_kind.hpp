@@ -44,6 +44,14 @@ namespace kepler {
         LogicalOr,
     };
 
+    enum class CompoundAssignmentKind {
+        PlusEquals,
+        MinusEquals,
+        MultiplicationEquals,
+        DivisionEquals,
+        ModuloEquals,
+    };
+
     StringId get_operator_identifier_id(UnaryOperatorKind operator_kind);
     StringId get_operator_identifier_id(BinaryOperatorKind operator_kind);
     std::optional<UnaryOperatorKind> get_unary_operator_kind_from_identifier_id(StringId method_identifier_id);
@@ -53,6 +61,7 @@ namespace kepler {
     bool is_boolean_operator(UnaryOperatorKind operator_kind);
     bool is_boolean_operator(BinaryOperatorKind operator_kind);
     BinaryOperatorKind get_underlying_operator_kind(BinaryOperatorKind operator_kind);
+    BinaryOperatorKind get_binary_operator_kind_from_compound_assignment(CompoundAssignmentKind assignment_kind);
 
 }
 
@@ -105,5 +114,25 @@ struct std::formatter<kepler::BinaryOperatorKind> : std::formatter<std::string> 
                 return std::formatter<std::string>::format("||", ctx);
         }
         KPL_ASSERT_UNREACHABLE("Missing format implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
+    }
+};
+
+template <>
+struct std::formatter<kepler::CompoundAssignmentKind> : std::formatter<std::string> {
+    auto format(const kepler::CompoundAssignmentKind& assignment_kind, std::format_context& ctx) const {
+        switch (assignment_kind) {
+            // Mathematical Operators
+            case kepler::CompoundAssignmentKind::PlusEquals:
+                return std::formatter<std::string>::format("+=", ctx);
+            case kepler::CompoundAssignmentKind::MinusEquals:
+                return std::formatter<std::string>::format("-=", ctx);
+            case kepler::CompoundAssignmentKind::MultiplicationEquals:
+                return std::formatter<std::string>::format("*=", ctx);
+            case kepler::CompoundAssignmentKind::DivisionEquals:
+                return std::formatter<std::string>::format("/=", ctx);
+            case kepler::CompoundAssignmentKind::ModuloEquals:
+                return std::formatter<std::string>::format("%=", ctx);
+        }
+        KPL_ASSERT_UNREACHABLE("Missing format implementation for compound assignment kind '{}'", static_cast<int>(assignment_kind));
     }
 };

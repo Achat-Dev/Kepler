@@ -9,6 +9,7 @@
 
 #include "parser/parser.hpp"
 #include "ast/ast_node.hpp"
+#include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/expression.hpp"
 #include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
@@ -20,6 +21,7 @@
 #include "ast/statements/variable_definition_statement.hpp"
 #include "diagnostics/diagnostic.hpp"
 #include "diagnostics/source_location.hpp"
+#include "lexer/operator_kind.hpp"
 #include "lexer/token.hpp"
 #include "utils/assert.h"
 #include "utils/identifier_path.hpp"
@@ -27,6 +29,7 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -62,6 +65,7 @@ namespace kepler {
         switch (peek_next_token_kind(1, true)) {
             case TokenKind::Identifier:
                 return parse_variable_definition();
+            case TokenKind::CompoundAssignment:
             case TokenKind::Assignment: {
                 KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
                 const IdentifierPath identifier_path = identifier_id_to_path(std::get<StringId>(current_token->data), current_token->source_location);
@@ -120,9 +124,10 @@ namespace kepler {
     AssignmentStatement* Parser::parse_assignment(IdentifierPath identifier_path) {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);
-        KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Assignment,
-            "Required token: '{}', received: '{}'",
+        KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Assignment || current_token->token_kind == TokenKind::CompoundAssignment,
+            "Required token: '{}' or '{}', received: '{}'",
             TokenKind::Assignment,
+            TokenKind::CompoundAssignment,
             current_token->token_kind);
         KPL_ASSERT_THAT(!identifier_path.identifier_parts.empty());
         AssignmentTargetExpression assignment_target_expression;
@@ -133,14 +138,34 @@ namespace kepler {
             assignment_target_expression = allocator->allocate<MemberExpression>(std::move(identifier_path));
         }
 
-        const SourceLocation& assignment_source_location = current_token->source_location;
-        next_token(true); // eat '='
+        const Token* assignment_token = current_token;
+        next_token(true); // eat '=' or compound assignment
         Expression* value_expression = parse_expression();
         if (!value_expression) {
             return nullptr;
         }
 
-        return allocator->allocate<AssignmentStatement>(assignment_target_expression, value_expression, assignment_source_location);
+        if (assignment_token->token_kind == TokenKind::CompoundAssignment) {
+            // Translate the compound assignment into a simple assignment (e. g. x += y -> x = x + y)
+            KPL_ASSERT_THAT(std::holds_alternative<CompoundAssignmentKind>(assignment_token->data));
+            const CompoundAssignmentKind assignment_kind = std::get<CompoundAssignmentKind>(assignment_token->data);
+            const BinaryOperatorKind operator_kind = get_binary_operator_kind_from_compound_assignment(assignment_kind);
+            // Copy the assignment target for the binary expression
+            Expression* expression = std::visit([this](const auto& assignment_target_expression) -> Expression* {
+                using ValueType = std::decay_t<decltype(assignment_target_expression)>;
+                if constexpr (std::is_same_v<ValueType, VariableExpression*>) {
+                    return allocator->allocate<VariableExpression>(assignment_target_expression->identifier_id, assignment_target_expression->source_location);
+                } else if constexpr (std::is_same_v<ValueType, MemberExpression*>) {
+                    return allocator->allocate<MemberExpression>(assignment_target_expression->member_path);
+                }
+                KPL_ASSERT_UNREACHABLE("Missing visit implementation for AssignmentTargetExpression '{}'", typeid(assignment_target_expression).name());
+            },
+                assignment_target_expression);
+            // Create the binary expression for the compound assignment and assign it to the value expression that will be used for the assignment
+            value_expression = allocator->allocate<BinaryExpression>(operator_kind, expression, value_expression, assignment_token->source_location);
+        }
+
+        return allocator->allocate<AssignmentStatement>(assignment_target_expression, value_expression, assignment_token->source_location);
     }
 
     IfStatement* Parser::parse_if() {

@@ -39,6 +39,7 @@ namespace kepler {
         Identifier,
         Operator,
         Literal,
+        CompoundAssignment,
 
         // Keywords
         Module,
@@ -63,7 +64,8 @@ namespace kepler {
         StringId,                // String literals, types & identifiers
         IntegerLiteralTokenData, // Integer literals
         bool,                    // Boolean literals
-        BinaryOperatorKind>;     // Operators
+        BinaryOperatorKind,      // Binary operators
+        CompoundAssignmentKind>; // Compound assignment
 
     struct Token {
         TokenKind token_kind;
@@ -119,6 +121,8 @@ struct std::formatter<kepler::TokenKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("operator", ctx);
             case kepler::TokenKind::Literal:
                 return std::formatter<std::string>::format("literal", ctx);
+            case kepler::TokenKind::CompoundAssignment:
+                return std::formatter<std::string>::format("compound assignment", ctx);
 
             // Keywords
             case kepler::TokenKind::Module:
@@ -206,6 +210,8 @@ struct std::formatter<kepler::Token> : std::formatter<std::string> {
 
                 return std::formatter<std::string>::format(std::format("{}", format), ctx);
             }
+            case kepler::TokenKind::CompoundAssignment:
+                return std::formatter<std::string>::format(std::format("{}({})", token.token_kind, std::get<kepler::CompoundAssignmentKind>(token.data)), ctx);
         }
 
         KPL_ASSERT_UNREACHABLE("Missing format implementation for token of kind '{}'", static_cast<int>(token.token_kind));

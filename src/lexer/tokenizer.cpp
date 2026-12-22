@@ -12,6 +12,7 @@
 #include "diagnostics/diagnostic_sink.hpp"
 #include "diagnostics/source_location.hpp"
 #include "io/file.hpp"
+#include "lexer/operator_kind.hpp"
 #include "lexer/token.hpp"
 #include "utils/assert.h"
 #include "utils/string_pool.hpp"
@@ -199,40 +200,15 @@ namespace kepler {
                     };
                 }
             case '+':
-                next_char();
-                return {
-                    .token_kind = TokenKind::Operator,
-                    .source_location = {file->id, position - 1, 1},
-                    .data = BinaryOperatorKind::Plus,
-                };
+                return read_compound_assignment(BinaryOperatorKind::Plus, CompoundAssignmentKind::PlusEquals);
             case '-':
-                next_char();
-                return {
-                    .token_kind = TokenKind::Operator,
-                    .source_location = {file->id, position - 1, 1},
-                    .data = BinaryOperatorKind::Minus,
-                };
+                return read_compound_assignment(BinaryOperatorKind::Minus, CompoundAssignmentKind::MinusEquals);
             case '*':
-                next_char();
-                return {
-                    .token_kind = TokenKind::Operator,
-                    .source_location = {file->id, position - 1, 1},
-                    .data = BinaryOperatorKind::Multiplication,
-                };
+                return read_compound_assignment(BinaryOperatorKind::Multiplication, CompoundAssignmentKind::MultiplicationEquals);
             case '/':
-                next_char();
-                return {
-                    .token_kind = TokenKind::Operator,
-                    .source_location = {file->id, position - 1, 1},
-                    .data = BinaryOperatorKind::Division,
-                };
+                return read_compound_assignment(BinaryOperatorKind::Division, CompoundAssignmentKind::DivisionEquals);
             case '%':
-                next_char();
-                return {
-                    .token_kind = TokenKind::Operator,
-                    .source_location = {file->id, position - 1, 1},
-                    .data = BinaryOperatorKind::Modulo,
-                };
+                return read_compound_assignment(BinaryOperatorKind::Modulo, CompoundAssignmentKind::ModuloEquals);
             case '&':
                 if (peek_next_char() == '&') {
                     next_char();
@@ -418,6 +394,24 @@ namespace kepler {
                 .data = IntegerLiteralTokenData{.literal_id = StringPool::get().store(literal)},
             };
         }
+    }
+
+    Token Tokenizer::read_compound_assignment(BinaryOperatorKind operator_kind, CompoundAssignmentKind assignment_kind) {
+        KPL_ASSERT_THAT(current_char == '+' || current_char == '-' || current_char == '*' || current_char == '/' || current_char == '%');
+        next_char();
+        if (current_char == '=') {
+            next_char();
+            return {
+                .token_kind = TokenKind::CompoundAssignment,
+                .source_location = {file->id, position - 2, 2},
+                .data = assignment_kind,
+            };
+        }
+        return {
+            .token_kind = TokenKind::Operator,
+            .source_location = {file->id, position - 1, 1},
+            .data = operator_kind,
+        };
     }
 
     void Tokenizer::read_comment() {
