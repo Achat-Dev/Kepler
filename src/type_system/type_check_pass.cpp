@@ -456,10 +456,11 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(expression->rhs);
         KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
 
+        const BinaryOperatorKind underlying_operator_kind = get_underlying_operator_kind(expression->operator_kind);
         const TypeId bool_type_id = get_builtin_type_id(TypeKind::Bool);
         if (requested_type_id == bool_type_id) {
-            if (!is_boolean_operator(expression->operator_kind)) {
-                const std::string message = std::format("Type mismatch: Binary operator '{}' doesn't produce a boolean value", expression->operator_kind);
+            if (!is_boolean_operator(underlying_operator_kind)) {
+                const std::string message = std::format("Type mismatch: Binary operator '{}' doesn't produce a boolean value", underlying_operator_kind);
                 diagnostic_sink.report(DiagnosticCode::TypeMismatch, std::move(message), expression->source_location);
                 expression->node_kind = ASTNodeKind::Poison;
                 return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
@@ -488,7 +489,7 @@ namespace kepler {
         KPL_ASSERT_THAT(lhs_type_symbol->get_symbol_kind() == SymbolKind::Type);
         const TypeSymbol* lhs_type_type_symbol = static_cast<const TypeSymbol*>(lhs_type_symbol);
         // Don't make this a reference because it could be invalidated by the StringPool::get().store() and we still need this identifier later
-        const std::string operator_identifier = StringPool::get().lookup(get_operator_identifier_id(expression->operator_kind));
+        const std::string operator_identifier = StringPool::get().lookup(get_operator_identifier_id(underlying_operator_kind));
         const std::string& lhs_type_identifier = StringPool::get().lookup(lhs_type->identifier_id);
         const StringId lhs_method_identifier_id = StringPool::get().store(lhs_type_identifier + '.' + operator_identifier);
         std::vector<SymbolId> candidate_symbol_ids;
@@ -524,14 +525,14 @@ namespace kepler {
             if (diagnostic.code == DiagnosticCode::NoMatchingSymbolCandidates) {
                 const Type* rhs_type = type_table.lookup(rhs_tcr.type_id);
                 const std::string message = std::format("No implementation of binary operator '{}' between types '{}' and '{}'",
-                    expression->operator_kind,
+                    underlying_operator_kind,
                     *lhs_type,
                     *rhs_type);
                 diagnostic_sink.report(DiagnosticCode::NoOperatorImplementation, std::move(message), expression->source_location);
             } else if (diagnostic.code == DiagnosticCode::MultipleMatchingSymbolCandidates) {
                 const Type* rhs_type = type_table.lookup(rhs_tcr.type_id);
                 const std::string message = std::format("Multiple implementations of binary operator '{}' between types '{}' and '{}' found:\n{}",
-                    expression->operator_kind,
+                    underlying_operator_kind,
                     *lhs_type,
                     *rhs_type,
                     std::move(diagnostic.message));

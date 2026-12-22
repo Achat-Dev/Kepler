@@ -32,6 +32,9 @@ namespace kepler {
         LessThan,
         GreaterThan,
         Equals,
+        // Not equals isn't really a separate operator
+        // User defined types use equals and then negate the result for not equals (so that only one method has to be overridden)
+        // However, builtin types still use a separate llvm instruction, which is why not equals is still needed as a separate operator kind
         NotEquals,
         LessEquals,
         GreaterEquals,
@@ -49,6 +52,7 @@ namespace kepler {
     bool is_overridable_operator(BinaryOperatorKind operator_kind);
     bool is_boolean_operator(UnaryOperatorKind operator_kind);
     bool is_boolean_operator(BinaryOperatorKind operator_kind);
+    BinaryOperatorKind get_underlying_operator_kind(BinaryOperatorKind operator_kind);
 
 }
 

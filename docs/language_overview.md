@@ -395,4 +395,5 @@ The following matrix displays which types can be casted to which types (rows are
 
 | Operator | Supported types |
 | :- | :- |
-| - | `i8`, `i16`, `i32`, `i64`, `f32`, `f64` |
+| ! | `bool` |
+| - | `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64` |

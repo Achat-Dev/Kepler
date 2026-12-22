@@ -50,7 +50,7 @@ namespace kepler {
             case UnaryOperatorKind::LogicalNegation:
                 return StringPool::get().store("__lneg");
         }
-        KPL_ASSERT_UNREACHABLE("Missing operator name id implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
+        KPL_ASSERT_UNREACHABLE("Missing operator identifier id implementation for unary operator kind '{}'", static_cast<int>(operator_kind));
     }
 
     StringId get_operator_identifier_id(BinaryOperatorKind operator_kind) {
@@ -85,7 +85,7 @@ namespace kepler {
             case BinaryOperatorKind::LogicalOr:
                 return StringPool::get().store("__or");
         }
-        KPL_ASSERT_UNREACHABLE("Missing operator name id implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
+        KPL_ASSERT_UNREACHABLE("Missing operator identifier id implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
     }
 
     std::optional<UnaryOperatorKind> get_unary_operator_kind_from_identifier_id(StringId method_identifier_id) {
@@ -126,11 +126,11 @@ namespace kepler {
             case BinaryOperatorKind::LessThan:
             case BinaryOperatorKind::GreaterThan:
             case BinaryOperatorKind::Equals:
-            case BinaryOperatorKind::NotEquals:
             case BinaryOperatorKind::LessEquals:
             case BinaryOperatorKind::GreaterEquals:
                 return true;
 
+            case BinaryOperatorKind::NotEquals:
             case BinaryOperatorKind::LogicalAnd:
             case BinaryOperatorKind::LogicalOr:
                 return false;
@@ -168,6 +168,28 @@ namespace kepler {
                 return true;
         }
         KPL_ASSERT_UNREACHABLE("Missing boolean operator check implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
+    }
+
+    BinaryOperatorKind get_underlying_operator_kind(BinaryOperatorKind operator_kind) {
+        switch (operator_kind) {
+            case BinaryOperatorKind::Plus:
+            case BinaryOperatorKind::Minus:
+            case BinaryOperatorKind::Multiplication:
+            case BinaryOperatorKind::Division:
+            case BinaryOperatorKind::Modulo:
+            case BinaryOperatorKind::LessThan:
+            case BinaryOperatorKind::GreaterThan:
+            case BinaryOperatorKind::Equals:
+            case BinaryOperatorKind::LessEquals:
+            case BinaryOperatorKind::GreaterEquals:
+            case BinaryOperatorKind::LogicalAnd:
+            case BinaryOperatorKind::LogicalOr:
+                return operator_kind;
+
+            case BinaryOperatorKind::NotEquals:
+                return BinaryOperatorKind::Equals;
+        }
+        KPL_ASSERT_UNREACHABLE("Missing get underlying operator kind implementation for binary operator kind '{}'", static_cast<int>(operator_kind));
     }
 
 }

@@ -132,12 +132,16 @@ namespace kepler {
             }
 
             // Ensure operator signature
+            T underlying_operator_kind = operator_kind;
+            if constexpr (is_binary_operator) {
+                underlying_operator_kind = get_underlying_operator_kind(operator_kind);
+            }
             OperatorSignatureData expected_signature{
                 .return_type_id = object_type_id,
-                .identifier_id = get_operator_identifier_id(operator_kind),
+                .identifier_id = get_operator_identifier_id(underlying_operator_kind),
                 .parameter_count = is_unary_operator ? 1 : 2,
             };
-            if (is_boolean_operator(operator_kind)) {
+            if (is_boolean_operator(underlying_operator_kind)) {
                 expected_signature.return_type_id = get_builtin_type_id(TypeKind::Bool);
             }
 

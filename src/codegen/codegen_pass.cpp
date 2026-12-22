@@ -731,7 +731,17 @@ namespace kepler {
         const Symbol* operator_method_symbol = symbol_table.lookup(expression->method_symbol_id);
         if (!operator_method_symbol->is_builtin) {
             const std::vector<Expression*> argument_expression{expression->lhs, expression->rhs};
-            return create_call(expression->method_symbol_id, argument_expression, StringPool::get().lookup(operator_method_symbol->identifier_id));
+            const CodegenResult codegen_result = create_call(expression->method_symbol_id,
+                argument_expression,
+                StringPool::get().lookup(operator_method_symbol->identifier_id));
+            // Since some operators have different underlying operators, we may need to create additional llvm instructions for them to behave properly
+            // That is what we do in this switch
+            switch (expression->operator_kind) {
+                case BinaryOperatorKind::NotEquals:
+                    return {.llvm_value = create_lneg(codegen_result.llvm_value), .returns = false};
+                default:
+                    return codegen_result;
+            }
         }
 
         const CodegenResult lhs_cr = codegen_node(expression->lhs);
