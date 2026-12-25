@@ -390,6 +390,13 @@ namespace kepler {
             next_char(); // eat digit, '.' or '_'
         }
 
+        const uint32_t last_digit_position_plus_one = last_digit_position + 1; // +1 because we need to compare the character after the last digit
+        if (last_digit_position_plus_one < position && !is_malformed_literal) {
+            diagnostic_sink.report(DiagnosticCode::InvalidTrailingCharacterInLiteral,
+                "Last character of a number literal must be a digit",
+                {.file_id = file->id, .position = last_digit_position_plus_one, .size = position - last_digit_position_plus_one});
+            is_malformed_literal = true;
+        }
 
         if (is_malformed_literal) {
             literal = "0";

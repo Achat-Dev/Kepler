@@ -39,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 >   end
 > end
 > ```
+- Float literals can no longer end with a dot
 
 ### Fixed
 
@@ -51,7 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Wrong "Unknown module '...'" diagnostic when an unknown function was called with a fully qualified module path (e. g. `foo::bar::baz()` would report "Unknown module 'foo::bar'" if `baz()` didn't exist in the module")
 - Unknown module and ambiguous module diagnostics highlighting the wrong source code
 - Unexpected token diagnostics in module identifiers highlighting the wrong source code
-- Functions sometimes reporting unwanted susequent diagnostics
+- Functions sometimes reporting unwanted subsequent diagnostics
+- Lexing float literals not reporting a diagnostic when the literal contained multiple dots
 - Variadic arguments of type `f32` are now correctly promoted to type `f64` (this is required)
 - Condition for printing a `CallExpression` with an explicit module path being the wrong way round
 - Wrong assertion when resolving a variable definition

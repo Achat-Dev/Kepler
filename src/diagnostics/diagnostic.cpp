@@ -52,6 +52,7 @@ namespace kepler {
             case DiagnosticCode::UnknownCharacter:
             case DiagnosticCode::UnknownEscapeSequence:
             case DiagnosticCode::MultipleDotsInNumberLiteral:
+            case DiagnosticCode::InvalidTrailingCharacterInLiteral:
 
             // -- Parser --
             case DiagnosticCode::UnexpectedToken:
