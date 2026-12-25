@@ -38,7 +38,7 @@ namespace kepler {
         Token read_next_token();
         Token read_identifier();
         Token read_string_literal();
-        Token read_numeric_literal();
+        Token read_number_literal();
         Token read_compound_assignment(BinaryOperatorKind operator_kind, CompoundAssignmentKind assignment_kind);
         void read_comment();
         void register_keyword(const std::string& keyword, TokenKind token_kind, TokenData token_data = std::monostate{});

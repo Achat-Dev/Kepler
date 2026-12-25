@@ -115,7 +115,7 @@ namespace kepler {
             return read_identifier();
         }
         if (isdigit(current_char)) {
-            return read_numeric_literal();
+            return read_number_literal();
         }
 
         switch (current_char) {
@@ -364,23 +364,38 @@ namespace kepler {
         };
     }
 
-    Token Tokenizer::read_numeric_literal() {
-        int is_current_char_digit = isdigit(current_char);
+    Token Tokenizer::read_number_literal() {
+        const int is_current_char_digit = isdigit(current_char);
         KPL_ASSERT_THAT(is_current_char_digit, "Tokenizing numeric literal requires digit, received '{}'", current_char);
         const uint32_t literal_start_position = position;
+        std::string literal = "";
         bool is_float = false;
-        do {
-            next_char();
-            if (current_char == '.') {
-                is_float = true;
+        bool is_malformed_literal = false;
+        uint32_t last_digit_position = literal_start_position;
+        while (isdigit(current_char) || current_char == '.') {
+            if (isdigit(current_char)) {
+                literal += current_char;
+                last_digit_position = position;
+            } else if (current_char == '.') {
+                if (is_float && !is_malformed_literal) {
+                    diagnostic_sink.report(DiagnosticCode::MultipleDotsInNumberLiteral,
+                        "Floating point literal can only contain one dot",
+                        {.file_id = file->id, .position = position, .size = 1});
+                    is_malformed_literal = true;
+                } else {
+                    literal += '.';
+                    is_float = true;
+                }
             }
-        } while (isdigit(current_char) || current_char == '.');
+            next_char(); // eat digit, '.' or '_'
+        }
+
+
+        if (is_malformed_literal) {
+            literal = "0";
+        }
 
         const uint32_t literal_length = position - literal_start_position;
-        KPL_ASSERT_THAT(literal_length > 0);
-        KPL_ASSERT_THAT(file->content.size() >= literal_start_position + literal_length);
-        const std::string literal = file->content.substr(literal_start_position, literal_length);
-
         if (is_float) {
             return {
                 .token_kind = TokenKind::Literal,

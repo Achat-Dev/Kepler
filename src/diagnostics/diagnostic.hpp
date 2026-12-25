@@ -42,6 +42,7 @@ namespace kepler {
         // -- Lexer --
         UnknownCharacter = 300,
         UnknownEscapeSequence,
+        MultipleDotsInNumberLiteral,
         MultilineCommentNotClosed,
 
         // -- Parser --
