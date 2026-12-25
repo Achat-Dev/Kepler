@@ -372,7 +372,7 @@ namespace kepler {
         bool is_float = false;
         bool is_malformed_literal = false;
         uint32_t last_digit_position = literal_start_position;
-        while (isdigit(current_char) || current_char == '.') {
+        while (isdigit(current_char) || current_char == '.' || current_char == '_') {
             if (isdigit(current_char)) {
                 literal += current_char;
                 last_digit_position = position;
