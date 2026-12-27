@@ -79,7 +79,7 @@ namespace kepler {
     bool is_signed_integer_type(const Type* type);
     bool is_unsigned_integer_type(const Type* type);
     bool is_floating_point_type(const Type* type);
-    uint32_t get_integer_bitwidth(const Type* type);
+    uint32_t get_number_bitwidth(const Type* type);
 
 }
 

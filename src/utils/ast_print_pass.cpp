@@ -431,6 +431,7 @@ namespace kepler {
             std::println("{}{}Type: {}", indent, item_prefix, *target_type);
         }
         const std::string& literal_string = StringPool::get().lookup(expression->value_id);
+        std::println("{}{}Format: {}", indent, last_item_prefix, expression->format_kind);
         std::println("{}{}Value: {}", indent, last_item_prefix, literal_string);
     }
 

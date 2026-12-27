@@ -250,7 +250,8 @@ namespace kepler {
         if (std::holds_alternative<double>(literal_data)) {
             return allocator->allocate<FloatingPointLiteralExpression>(std::get<double>(literal_data), source_location);
         } else if (std::holds_alternative<IntegerLiteralTokenData>(literal_data)) {
-            return allocator->allocate<IntegerLiteralExpression>(std::get<IntegerLiteralTokenData>(literal_data).literal_id, source_location);
+            const IntegerLiteralTokenData token_data = std::get<IntegerLiteralTokenData>(literal_data);
+            return allocator->allocate<IntegerLiteralExpression>(token_data.literal_id, token_data.format_kind, source_location);
         } else if (std::holds_alternative<StringId>(literal_data)) {
             return allocator->allocate<StringLiteralExpression>(std::get<StringId>(literal_data), source_location);
         } else if (std::holds_alternative<bool>(literal_data)) {

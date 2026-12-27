@@ -33,6 +33,7 @@
 #include "codegen/optimizer.hpp"
 #include "diagnostics/diagnostic.hpp"
 #include "diagnostics/diagnostic_sink.hpp"
+#include "lexer/integer_format_kind.hpp"
 #include "lexer/operator_kind.hpp"
 #include "semantic_analysis/module.hpp"
 #include "semantic_analysis/symbol.hpp"
@@ -45,6 +46,7 @@
 #include "utils/log.hpp"
 #include "utils/string_pool.hpp"
 #include "utils/string_utils.hpp"
+#include "llvm/ADT/APFloat.h"
 #include "llvm/IR/Instruction.h"
 #include <cstddef>
 #include <cstdint>
@@ -678,20 +680,29 @@ namespace kepler {
         KPL_ASSERT_THAT(expression->target_type_id != TypeId::invalid());
         KPL_ASSERT_THAT(expression->value_id != StringId::invalid());
         KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        constexpr const uint8_t radix = 10; // This is basically the base for the llvm values -> base 10
         const std::string& literal_string = StringPool::get().lookup(expression->value_id);
         KPL_ASSERT_THAT(!literal_string.empty());
+        const uint8_t radix = get_integer_format_radix(expression->format_kind);
         const Type* target_type = type_table.lookup(expression->target_type_id);
         if (is_integer_type(target_type)) {
             // Both signed and unsigned integers use llvm unsigned representation
             // This is because only the bit pattern counts: negative values are created through negation expressions,
             // which handle the negative values
-            const uint32_t type_bitwidth = get_integer_bitwidth(target_type);
+            const uint32_t type_bitwidth = get_number_bitwidth(target_type);
             const llvm::APInt llvm_value(type_bitwidth, literal_string, radix);
             return {.llvm_value = llvm::ConstantInt::get(get_llvm_type(expression->target_type_id), llvm_value), .returns = false};
         } else if (is_floating_point_type(target_type)) {
-            const double value = std::stod(std::string(literal_string));
-            return {.llvm_value = llvm::ConstantFP::get(get_llvm_type(expression->target_type_id), value), .returns = false};
+            if (expression->format_kind == IntegerFormatKind::Decimal) {
+                return {.llvm_value = llvm::ConstantFP::get(get_llvm_type(expression->target_type_id), literal_string), .returns = false};
+            } else {
+                // If the value is not in decimal format it cannot be parsed directly by llvm
+                // That why we create an int first and then convert it to a float
+                const uint32_t type_bitwidth = get_number_bitwidth(target_type);
+                const llvm::APInt llvm_int_value(type_bitwidth, literal_string, radix);
+                llvm::APFloat llvm_float_value(0.0f);
+                llvm_float_value.convertFromAPInt(llvm_int_value, false, llvm::APFloat::rmNearestTiesToEven);
+                return {.llvm_value = llvm::ConstantFP::get(get_llvm_type(expression->target_type_id), llvm_float_value), .returns = false};
+            }
         }
         KPL_ASSERT_UNREACHABLE("Target type of IntegerLiteralExpression must be either a signed integer, an unsigned integer or a floating point type");
     }

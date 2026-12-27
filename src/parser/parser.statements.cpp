@@ -21,6 +21,7 @@
 #include "ast/statements/variable_definition_statement.hpp"
 #include "diagnostics/diagnostic.hpp"
 #include "diagnostics/source_location.hpp"
+#include "lexer/integer_format_kind.hpp"
 #include "lexer/operator_kind.hpp"
 #include "lexer/token.hpp"
 #include "utils/assert.h"
@@ -306,7 +307,9 @@ namespace kepler {
         // Only end value is given, start and step are implicit
         if (current_token->token_kind == TokenKind::BracketClose) {
             const StringId integer_value_id = StringPool::get().store("0");
-            IntegerLiteralExpression* start_value = allocator->allocate<IntegerLiteralExpression>(integer_value_id, variable_type_token->source_location);
+            IntegerLiteralExpression* start_value = allocator->allocate<IntegerLiteralExpression>(integer_value_id,
+                IntegerFormatKind::Decimal,
+                variable_type_token->source_location);
             return create_for_statement(variable_type_token,
                 variable_identifier_token,
                 start_value,

@@ -13,13 +13,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   - Logical and operator (`&&`)
   - Logical or operator (`||`)
   - Logical negation operator (`!`)
-- Compound operators:
+- Compound assignments:
   - `+=`
   - `-=`
   - `*=`
   - `/=`
   - `%=`
-- Number literals can now contain underscores for better readability
+- Integer literals can now be specified in binary and hexadecimal format (hexadecimal literals support both lower and upper case letters)
+> ```
+>   i32 x = 42
+>   i32 y = 0b101010
+>   i32 z = 0x2a      # 0x2A is also valid
+> ```
+- Integer and float literals can now contain underscores (for better readability)
 
 ### Changed
 

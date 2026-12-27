@@ -29,6 +29,7 @@
 #include "ast/statements/return_statement.hpp"
 #include "ast/statements/variable_definition_statement.hpp"
 #include "diagnostics/diagnostic.hpp"
+#include "lexer/integer_format_kind.hpp"
 #include "lexer/operator_kind.hpp"
 #include "semantic_analysis/module.hpp"
 #include "semantic_analysis/symbol.hpp"
@@ -385,15 +386,16 @@ namespace kepler {
         }
         const Type* requested_type = type_table.lookup(requested_type_id);
         if (is_integer_type(requested_type)) {
-            constexpr const uint8_t radix = 10;
             const std::string& literal_string = StringPool::get().lookup(expression->value_id);
-            const uint32_t type_bitwidth = get_integer_bitwidth(requested_type);
+            const uint8_t radix = get_integer_format_radix(expression->format_kind);
+            const uint32_t type_bitwidth = get_number_bitwidth(requested_type);
             // Represents the bits needed for the *absolute* value of the literal
             const uint32_t needed_bitwidth = llvm::APInt::getBitsNeeded(literal_string, radix);
             if (needed_bitwidth > type_bitwidth) {
-                const std::string message = std::format("Out of bounds integer literal: {}{} is too big for type '{}'",
+                const std::string message = std::format("Out of bounds integer literal: '{}{}' is too {} for type '{}'",
                     is_negative ? "-" : "",
                     literal_string,
+                    is_negative ? "small" : "big",
                     *requested_type);
                 diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);
                 expression->node_kind = ASTNodeKind::Poison;
@@ -403,7 +405,7 @@ namespace kepler {
             if (is_signed_integer_type(requested_type) && needed_bitwidth == type_bitwidth) {
                 // If a signed integer needs all bits, it has to be the minimum negative value
                 if (!is_negative) {
-                    const std::string message = std::format("Out of bounds integer literal: {} is too big for type '{}'", literal_string, *requested_type);
+                    const std::string message = std::format("Out of bounds integer literal: '{}' is too big for type '{}'", literal_string, *requested_type);
                     diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);
                     expression->node_kind = ASTNodeKind::Poison;
                     return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
@@ -411,7 +413,7 @@ namespace kepler {
 
                 const llvm::APInt absolute_llvm_value(type_bitwidth, literal_string, radix);
                 if (absolute_llvm_value != llvm::APInt::getSignMask(type_bitwidth)) {
-                    const std::string message = std::format("Out of bounds integer literal: -{} is too small for type '{}'",
+                    const std::string message = std::format("Out of bounds integer literal: '-{}' is too small for type '{}'",
                         literal_string,
                         *requested_type);
                     diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);
@@ -419,7 +421,7 @@ namespace kepler {
                     return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
                 }
             } else if (is_unsigned_integer_type(requested_type) && is_negative) {
-                const std::string message = std::format("Out of bounds integer literal: negative value -{} can't be assigned to unsigned type '{}'",
+                const std::string message = std::format("Out of bounds integer literal: negative value '-{}' can't be assigned to unsigned type '{}'",
                     literal_string,
                     *requested_type);
                 diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);

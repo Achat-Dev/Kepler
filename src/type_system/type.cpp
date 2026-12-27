@@ -404,25 +404,23 @@ namespace kepler {
         }
     }
 
-    uint32_t get_integer_bitwidth(const Type* type) {
+    uint32_t get_number_bitwidth(const Type* type) {
         KPL_ASSERT_NOT_NULLPTR(type);
-        KPL_ASSERT_THAT(is_integer_type(type), "Required integer type, received: {}", *type);
+        KPL_ASSERT_THAT(is_integer_type(type) || is_floating_point_type(type), "Required integer or floating point type, received: {}", *type);
         switch (type->type_kind) {
             case kepler::TypeKind::I8:
-                return 8;
-            case kepler::TypeKind::I16:
-                return 16;
-            case kepler::TypeKind::I32:
-                return 32;
-            case kepler::TypeKind::I64:
-                return 64;
             case kepler::TypeKind::U8:
                 return 8;
+            case kepler::TypeKind::I16:
             case kepler::TypeKind::U16:
                 return 16;
+            case kepler::TypeKind::I32:
             case kepler::TypeKind::U32:
+            case kepler::TypeKind::F32:
                 return 32;
+            case kepler::TypeKind::I64:
             case kepler::TypeKind::U64:
+            case kepler::TypeKind::F64:
                 return 64;
             default:
                 break;

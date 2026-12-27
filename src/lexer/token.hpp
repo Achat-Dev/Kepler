@@ -10,6 +10,7 @@
 #pragma once
 
 #include "diagnostics/source_location.hpp"
+#include "lexer/integer_format_kind.hpp"
 #include "lexer/operator_kind.hpp"
 #include "utils/assert.h"
 #include "utils/string_pool.hpp"
@@ -57,6 +58,7 @@ namespace kepler {
 
     struct IntegerLiteralTokenData {
         StringId literal_id;
+        IntegerFormatKind format_kind;
     };
 
     using TokenData = std::variant<std::monostate,

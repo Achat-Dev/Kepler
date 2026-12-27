@@ -12,6 +12,7 @@
 #include "diagnostics/diagnostic_sink.hpp"
 #include "diagnostics/source_location.hpp"
 #include "io/file.hpp"
+#include "lexer/integer_format_kind.hpp"
 #include "lexer/operator_kind.hpp"
 #include "lexer/token.hpp"
 #include "utils/assert.h"
@@ -365,57 +366,172 @@ namespace kepler {
     }
 
     Token Tokenizer::read_number_literal() {
-        const int is_current_char_digit = isdigit(current_char);
-        KPL_ASSERT_THAT(is_current_char_digit, "Tokenizing numeric literal requires digit, received '{}'", current_char);
+        KPL_ASSERT_THAT(isdigit(current_char), "Tokenizing numeric literal requires digit, received '{}'", current_char);
         const uint32_t literal_start_position = position;
-        std::string literal = "";
-        bool is_float = false;
-        bool is_malformed_literal = false;
-        uint32_t last_digit_position = literal_start_position;
-        while (isdigit(current_char) || current_char == '.' || current_char == '_') {
-            if (isdigit(current_char)) {
-                literal += current_char;
-                last_digit_position = position;
-            } else if (current_char == '.') {
-                if (is_float && !is_malformed_literal) {
-                    diagnostic_sink.report(DiagnosticCode::MultipleDotsInNumberLiteral,
-                        "Floating point literal can only contain one dot",
-                        {.file_id = file->id, .position = position, .size = 1});
-                    is_malformed_literal = true;
-                } else {
-                    literal += '.';
-                    is_float = true;
+
+        // Read the literal data
+        NumberLiteralData literal_data;
+        if (current_char == '0') {
+            const int peeked_char = peek_next_char();
+            if (peeked_char == 'b') {
+                literal_data = read_binary_number_literal();
+            } else if (peeked_char == 'x') {
+                literal_data = read_hexadecimal_number_literal();
+            } else if (isalpha(peeked_char)) {
+                const std::string message = std::format("Unknown number format '0{}', available formats are '0b' (binary) and '0x' (hexadecimal)",
+                    (char)peeked_char);
+                diagnostic_sink.report(DiagnosticCode::UnknownNumberLiteralFormat, std::move(message), {file->id, position, 2});
+                // Eat the literal (don't use any of the reading functions because they could report another diagnostic)
+                literal_data.is_malformed_literal = true;
+                literal_data.literal = "0";
+                while (isalnum(current_char) || current_char == '.' || current_char == '_') {
+                    next_char();
                 }
             }
-            next_char(); // eat digit, '.' or '_'
         }
+        if (literal_data.literal.empty()) {
+            literal_data = read_decimal_number_literal();
+        }
+        KPL_ASSERT_THAT(!literal_data.literal.empty());
 
-        const uint32_t last_digit_position_plus_one = last_digit_position + 1; // +1 because we need to compare the character after the last digit
-        if (last_digit_position_plus_one < position && !is_malformed_literal) {
+        // Check for invalid trailing character
+        const uint32_t last_digit_position_plus_one = literal_data.last_digit_position + 1; // +1 because we need to compare the character after the last digit
+        if (last_digit_position_plus_one < position && !literal_data.is_malformed_literal) {
+            std::string message = "Last character of a ";
+            switch (literal_data.format_kind) {
+                case IntegerFormatKind::Decimal:
+                    message += "decimal literal must be a digit";
+                    break;
+                case IntegerFormatKind::Binary:
+                    message += "binary literal must be '0' or '1'";
+                    break;
+                case IntegerFormatKind::Hexadecimal:
+                    message += "hexadecimal literal must be a digit or a letter from a-f (both lower and upper case letters are allowed)";
+                    break;
+            }
             diagnostic_sink.report(DiagnosticCode::InvalidTrailingCharacterInLiteral,
-                "Last character of a number literal must be a digit",
-                {.file_id = file->id, .position = last_digit_position_plus_one, .size = position - last_digit_position_plus_one});
-            is_malformed_literal = true;
+                std::move(message),
+                {file->id, last_digit_position_plus_one, position - last_digit_position_plus_one});
+            literal_data.is_malformed_literal = true;
         }
 
-        if (is_malformed_literal) {
-            literal = "0";
+        if (literal_data.is_malformed_literal) {
+            literal_data.literal = "0";
         }
 
         const uint32_t literal_length = position - literal_start_position;
-        if (is_float) {
+        if (literal_data.is_float) {
             return {
                 .token_kind = TokenKind::Literal,
                 .source_location = {file->id, literal_start_position, literal_length},
-                .data = std::stod(literal.data()),
+                .data = std::stod(literal_data.literal.data()),
             };
         } else {
             return {
                 .token_kind = TokenKind::Literal,
                 .source_location = {file->id, literal_start_position, literal_length},
-                .data = IntegerLiteralTokenData{.literal_id = StringPool::get().store(literal)},
+                .data = IntegerLiteralTokenData{.literal_id = StringPool::get().store(literal_data.literal), .format_kind = literal_data.format_kind},
             };
         }
+    }
+
+    NumberLiteralData Tokenizer::read_decimal_number_literal() {
+        KPL_ASSERT_THAT(isdigit(current_char), "Tokenizing decimal number literal requires digit, received '{}'", current_char);
+        NumberLiteralData literal_data{
+            .format_kind = IntegerFormatKind::Decimal,
+            .last_digit_position = position,
+        };
+        while (isalnum(current_char) || current_char == '.' || current_char == '_') {
+            if (isdigit(current_char)) {
+                literal_data.literal += current_char;
+                literal_data.last_digit_position = position;
+            } else if (isalpha(current_char) && !literal_data.is_malformed_literal) {
+                diagnostic_sink.report(DiagnosticCode::InvalidCharacterInNumberLiteral,
+                    "Decimal literal can only contain digits",
+                    {file->id, position, 1});
+                literal_data.is_malformed_literal = true;
+            } else if (current_char == '.') {
+                if (literal_data.is_float && !literal_data.is_malformed_literal) {
+                    diagnostic_sink.report(DiagnosticCode::MultipleDotsInDecimalLiteral,
+                        "Floating point literal can only contain one dot",
+                        {file->id, position, 1});
+                    literal_data.is_malformed_literal = true;
+                } else {
+                    literal_data.literal += '.';
+                    literal_data.is_float = true;
+                }
+            }
+            next_char(); // eat digit, '.' or '_'
+        }
+        return literal_data;
+    }
+
+    NumberLiteralData Tokenizer::read_binary_number_literal() {
+        KPL_ASSERT_THAT(current_char == '0' && peek_next_char() == 'b',
+            "Tokenizing binary number literal requires '0b', received '{}{}'",
+            current_char,
+            peek_next_char());
+        next_char(); // eat '0'
+        next_char(); // eat 'b'
+
+        NumberLiteralData literal_data{
+            .format_kind = IntegerFormatKind::Binary,
+            .last_digit_position = position,
+        };
+        while (isalnum(current_char) || current_char == '.' || current_char == '_') {
+            if (current_char == '0' || current_char == '1') {
+                literal_data.literal += current_char;
+                literal_data.last_digit_position = position;
+            } else if (!literal_data.is_malformed_literal) {
+                if (isalnum(current_char)) {
+                    diagnostic_sink.report(DiagnosticCode::InvalidCharacterInNumberLiteral,
+                        "Binary literal can only contain '0' and '1'",
+                        {file->id, position, 1});
+                    literal_data.is_malformed_literal = true;
+                } else if (current_char == '.') {
+                    diagnostic_sink.report(DiagnosticCode::InvalidCharacterInNumberLiteral,
+                        "Binary literal cannot be a floating point literal",
+                        {file->id, position, 1});
+                    literal_data.is_malformed_literal = true;
+                }
+            }
+            next_char();
+        }
+        return literal_data;
+    }
+
+    NumberLiteralData Tokenizer::read_hexadecimal_number_literal() {
+        KPL_ASSERT_THAT(current_char == '0' && peek_next_char() == 'x',
+            "Tokenizing hexadecimal number literal requires '0x', received '{}{}'",
+            current_char,
+            peek_next_char());
+        next_char(); // eat '0'
+        next_char(); // eat 'x'
+
+        NumberLiteralData literal_data{
+            .format_kind = IntegerFormatKind::Hexadecimal,
+            .last_digit_position = position,
+        };
+        while (isalnum(current_char) || current_char == '.' || current_char == '_') {
+            if (isxdigit(current_char)) {
+                literal_data.literal += current_char;
+                literal_data.last_digit_position = position;
+            } else if (!literal_data.is_malformed_literal) {
+                if (isalpha(current_char)) {
+                    diagnostic_sink.report(DiagnosticCode::InvalidCharacterInNumberLiteral,
+                        "Hexadecimal literal can only contain digits and letters a-f (both lower and upper case letters are allowed)",
+                        {file->id, position, 1});
+                    literal_data.is_malformed_literal = true;
+                } else if (current_char == '.') {
+                    diagnostic_sink.report(DiagnosticCode::InvalidCharacterInNumberLiteral,
+                        "Hexadecimal literal cannot be a floating point literal",
+                        {file->id, position, 1});
+                    literal_data.is_malformed_literal = true;
+                }
+            }
+            next_char();
+        }
+        return literal_data;
     }
 
     Token Tokenizer::read_compound_assignment(BinaryOperatorKind operator_kind, CompoundAssignmentKind assignment_kind) {

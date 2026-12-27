@@ -11,6 +11,7 @@
 
 #include "ast/expressions/expression.hpp"
 #include "diagnostics/source_location.hpp"
+#include "lexer/integer_format_kind.hpp"
 #include "type_system/type.hpp"
 #include "utils/string_pool.hpp"
 #include <utility>
@@ -19,10 +20,11 @@ namespace kepler {
 
     struct IntegerLiteralExpression : Expression {
         StringId value_id;
+        IntegerFormatKind format_kind;
         TypeId target_type_id;
 
-        IntegerLiteralExpression(StringId value_id, SourceLocation source_location)
-            : Expression(ASTNodeKind::IntegerLiteralExpression, std::move(source_location)), value_id(value_id) {}
+        IntegerLiteralExpression(StringId value_id, IntegerFormatKind format_kind, SourceLocation source_location)
+            : Expression(ASTNodeKind::IntegerLiteralExpression, std::move(source_location)), value_id(value_id), format_kind(format_kind) {}
     };
 
 }

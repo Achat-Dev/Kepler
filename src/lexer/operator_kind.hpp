@@ -121,7 +121,6 @@ template <>
 struct std::formatter<kepler::CompoundAssignmentKind> : std::formatter<std::string> {
     auto format(const kepler::CompoundAssignmentKind& assignment_kind, std::format_context& ctx) const {
         switch (assignment_kind) {
-            // Mathematical Operators
             case kepler::CompoundAssignmentKind::PlusEquals:
                 return std::formatter<std::string>::format("+=", ctx);
             case kepler::CompoundAssignmentKind::MinusEquals:
