@@ -24,6 +24,7 @@
 #include "utils/string_pool.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <format>
 #include <utility>
 #include <vector>
@@ -217,12 +218,7 @@ namespace kepler {
     }
 
     // TODO (improvement): Maybe don't allow newlines between submodule identifiers
-    // clang-format off
-    std::optional<IdentifierPath> Parser::parse_identifier_path(TokenKind delimiter_token,
-        IdentifierPathParseKind path_parse_kind,
-        const std::string& diagnostic_ending)
-    {
-        // clang-format on
+    std::expected<IdentifierPath, Diagnostic> Parser::parse_identifier_path(TokenKind delimiter_token, IdentifierPathParseKind path_parse_kind) {
         KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
         KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
         const uint32_t source_location_start_position = current_token->source_location.position;
@@ -235,10 +231,10 @@ namespace kepler {
             if (current_token->token_kind != TokenKind::Identifier) {
                 const SourceLocation& unexpected_token_source_location = current_token->source_location;
                 previous_token(true); // jump back to delimiter because otherwise the next line will be skipped because of the recovery
-                const std::string message = std::format("Expected identifier after '{}' {}", delimiter_token, diagnostic_ending);
-                diagnostic_sink.report(DiagnosticCode::UnexpectedToken, std::move(message), unexpected_token_source_location);
-                recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
-                return std::nullopt;
+                return std::unexpected(Diagnostic{
+                    .code = DiagnosticCode::UnexpectedToken,
+                    .message = std::format("Expected identifier after '{}'", delimiter_token),
+                });
             }
             KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
             identifier_parts.push_back({

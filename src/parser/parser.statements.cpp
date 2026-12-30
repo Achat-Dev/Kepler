@@ -81,8 +81,11 @@ namespace kepler {
                 return parse_call(std::nullopt, std::move(identifier_path));
             }
             case TokenKind::DoubleColon: {
-                const auto module_path = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier, "in module path");
+                const auto module_path = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
                 if (!module_path.has_value()) {
+                    const Diagnostic& diagnostic = module_path.error();
+                    diagnostic_sink.report(diagnostic.code, diagnostic.message + " in module path", current_token->source_location);
+                    recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
                     return nullptr;
                 }
                 const TokenKind next_token_kind = peek_next_token_kind(1, true);
@@ -97,8 +100,11 @@ namespace kepler {
                         return parse_call(std::move(module_path.value()), std::move(identifier_path));
                     }
                     case TokenKind::Dot: {
-                        const auto callee_identifier = parse_identifier_path(TokenKind::Dot, IdentifierPathParseKind::IncludeLastIdentifier, "in member path");
+                        const auto callee_identifier = parse_identifier_path(TokenKind::Dot, IdentifierPathParseKind::IncludeLastIdentifier);
                         if (!callee_identifier.has_value()) {
+                            const Diagnostic& diagnostic = callee_identifier.error();
+                            diagnostic_sink.report(diagnostic.code, diagnostic.message + " in member path", current_token->source_location);
+                            recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
                             return nullptr;
                         }
                         if (current_token->token_kind == TokenKind::BracketOpen) {
@@ -111,8 +117,11 @@ namespace kepler {
                 break;
             }
             case TokenKind::Dot: {
-                const auto member_path_parse_result = parse_identifier_path(TokenKind::Dot, IdentifierPathParseKind::IncludeLastIdentifier, "in member path");
+                const auto member_path_parse_result = parse_identifier_path(TokenKind::Dot, IdentifierPathParseKind::IncludeLastIdentifier);
                 if (!member_path_parse_result.has_value()) {
+                    const Diagnostic& diagnostic = member_path_parse_result.error();
+                    diagnostic_sink.report(diagnostic.code, diagnostic.message + " in member path", current_token->source_location);
+                    recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
                     return nullptr;
                 }
                 if (current_token->token_kind == TokenKind::Assignment) {

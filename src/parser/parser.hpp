@@ -26,6 +26,7 @@
 #include "ast/statements/module_statement.hpp"
 #include "ast/statements/return_statement.hpp"
 #include "ast/struct.hpp"
+#include "diagnostics/diagnostic.hpp"
 #include "diagnostics/diagnostic_sink.hpp"
 #include "diagnostics/source_location.hpp"
 #include "lexer/operator_kind.hpp"
@@ -35,6 +36,7 @@
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <string>
 #include <utility>
@@ -69,9 +71,7 @@ namespace kepler {
         void previous_token(bool skip_newline);
         TokenKind peek_next_token_kind(size_t lookahead, bool skip_newline) const;
         void jump_to_token(size_t index);
-        std::optional<IdentifierPath> parse_identifier_path(TokenKind delimiter_token,
-            IdentifierPathParseKind path_parse_kind,
-            const std::string& diagnostic_ending);
+        std::expected<IdentifierPath, Diagnostic> parse_identifier_path(TokenKind delimiter_token, IdentifierPathParseKind path_parse_kind);
         IdentifierPath identifier_id_to_path(StringId identifier_id, SourceLocation source_location) const;
 
         // Top level

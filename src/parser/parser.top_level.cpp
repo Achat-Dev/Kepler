@@ -21,7 +21,9 @@
 #include "diagnostics/source_location.hpp"
 #include "lexer/token.hpp"
 #include "utils/assert.h"
+#include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
+#include <expected>
 #include <format>
 #include <optional>
 #include <string>
@@ -46,13 +48,14 @@ namespace kepler {
             return nullptr;
         }
 
-        const auto module_path_parse_result = parse_identifier_path(TokenKind::DoubleColon,
-            IdentifierPathParseKind::IncludeLastIdentifier,
-            "in module path");
-        if (!module_path_parse_result.has_value()) {
+        const auto module_path = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::IncludeLastIdentifier);
+        if (!module_path.has_value()) {
+            const Diagnostic& diagnostic = module_path.error();
+            diagnostic_sink.report(diagnostic.code, diagnostic.message + " in module path", current_token->source_location);
+            recover(SynchronizationSet<TokenKind::Newline>{}, SynchronizationSet<TokenKind::Newline>{});
             return nullptr;
         }
-        return allocator->allocate<ModuleStatement>(std::move(module_path_parse_result.value()), module_source_location);
+        return allocator->allocate<ModuleStatement>(std::move(module_path.value()), module_source_location);
     }
 
     ImportStatement* Parser::parse_import() {
@@ -70,13 +73,14 @@ namespace kepler {
             return nullptr;
         }
 
-        const auto module_path_parse_result = parse_identifier_path(TokenKind::DoubleColon,
-            IdentifierPathParseKind::IncludeLastIdentifier,
-            "in imported module path");
-        if (!module_path_parse_result.has_value()) {
+        const auto module_path = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::IncludeLastIdentifier);
+        if (!module_path.has_value()) {
+            const Diagnostic& diagnostic = module_path.error();
+            diagnostic_sink.report(diagnostic.code, diagnostic.message + " in imported module path", current_token->source_location);
+            recover(SynchronizationSet<TokenKind::Newline>{}, SynchronizationSet<TokenKind::Newline>{});
             return nullptr;
         }
-        return allocator->allocate<ImportStatement>(std::move(module_path_parse_result.value()), import_source_location);
+        return allocator->allocate<ImportStatement>(std::move(module_path.value()), import_source_location);
     }
 
     ExportableNode* Parser::parse_export() {
@@ -287,6 +291,19 @@ namespace kepler {
                 recover(SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
                 continue;
             }
+
+            // Parse module path
+            std::optional<IdentifierPath> type_module_path = std::nullopt;
+            if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
+                const auto type_module_path_parse_result = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
+                if (!type_module_path_parse_result.has_value()) {
+                    const Diagnostic& diagnostic = type_module_path_parse_result.error();
+                    diagnostic_sink.report(diagnostic.code, diagnostic.message + " in member type path", current_token->source_location);
+                    recover(SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
+                    continue;
+                }
+                type_module_path = std::move(type_module_path_parse_result.value());
+            }
             KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
             const Token* member_type_token = current_token;
 
@@ -298,6 +315,7 @@ namespace kepler {
             }
             KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
             members.push_back({
+                .type_module_path = std::move(type_module_path),
                 .type_identifier_id = std::get<StringId>(member_type_token->data),
                 .identifier_id = std::get<StringId>(current_token->data),
                 .type_source_location = member_type_token->source_location,

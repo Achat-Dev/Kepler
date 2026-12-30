@@ -461,7 +461,7 @@ namespace kepler {
             KPL_ASSERT_THAT(member.type_identifier_id != StringId::invalid());
             KPL_ASSERT_THAT(member.type_id == TypeId::invalid());
             // Check if valid type
-            const auto type_symbol = resolve_type_identifier_to_type_symbol(member.type_identifier_id);
+            const auto type_symbol = resolve_type_identifier_to_type_symbol(member.type_identifier_id, member.type_module_path);
             if (!type_symbol.has_value()) {
                 const Diagnostic& diagnostic = type_symbol.error();
                 diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), member.type_source_location);
