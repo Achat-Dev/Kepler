@@ -28,7 +28,6 @@
 namespace kepler {
 
     enum class SymbolKind {
-        All,
         Variable,
         Prototype,
         Type,
@@ -135,8 +134,6 @@ template <>
 struct std::formatter<kepler::SymbolKind> : std::formatter<std::string> {
     auto format(const kepler::SymbolKind& symbol_kind, std::format_context& ctx) const {
         switch (symbol_kind) {
-            case kepler::SymbolKind::All:
-                return std::formatter<std::string>::format("All", ctx);
             case kepler::SymbolKind::Variable:
                 return std::formatter<std::string>::format("Variable", ctx);
             case kepler::SymbolKind::Prototype:

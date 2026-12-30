@@ -815,15 +815,15 @@ namespace kepler {
         std::expected<std::vector<Symbol*>, Diagnostic> candidate_symbols;
         if (expression->module_path.identifier_parts.empty()) {
             if (is_cast) {
-                candidate_symbols = symbol_table.find_symbol_of_kind(module_id, callee_identifier_id, SymbolKind::Type);
+                candidate_symbols = symbol_table.find_symbols_of_kind(module_id, callee_identifier_id, SymbolKind::Type);
             } else {
-                candidate_symbols = symbol_table.find_symbol_of_kind(module_id, callee_identifier_id, SymbolKind::Prototype);
+                candidate_symbols = symbol_table.find_symbols_of_kind(module_id, callee_identifier_id, SymbolKind::Prototype);
             }
         } else {
             if (is_cast) {
-                candidate_symbols = symbol_table.find_symbol_of_kind(module_id, expression->module_path, callee_identifier_id, SymbolKind::Type);
+                candidate_symbols = symbol_table.find_symbols_of_kind(module_id, expression->module_path, callee_identifier_id, SymbolKind::Type);
             } else {
-                candidate_symbols = symbol_table.find_symbol_of_kind(module_id, expression->module_path, callee_identifier_id, SymbolKind::Prototype);
+                candidate_symbols = symbol_table.find_symbols_of_kind(module_id, expression->module_path, callee_identifier_id, SymbolKind::Prototype);
             }
         }
 
@@ -870,7 +870,7 @@ namespace kepler {
         const IdentifierPathPart& first_path_part = member_path_parts[0];
         KPL_ASSERT_THAT(first_path_part.identifier_id != StringId::invalid());
         // TODO: Resolve enum values
-        const auto found_symbols = symbol_table.find_symbol_of_kind(module_id, first_path_part.identifier_id, SymbolKind::Variable);
+        const auto found_symbols = symbol_table.find_symbols_of_kind(module_id, first_path_part.identifier_id, SymbolKind::Variable);
         if (!found_symbols.has_value()) {
             const Diagnostic& diagnostic = found_symbols.error();
             diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), first_path_part.source_location);
@@ -1000,7 +1000,7 @@ namespace kepler {
             return {.poisoned = false};
         }
 
-        const auto found_symbols = symbol_table.find_symbol_of_kind(module_id, expression->identifier_id, SymbolKind::Variable);
+        const auto found_symbols = symbol_table.find_symbols_of_kind(module_id, expression->identifier_id, SymbolKind::Variable);
         if (!found_symbols.has_value()) {
             const Diagnostic diagnostic = found_symbols.error();
             diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), expression->source_location);
@@ -1042,7 +1042,7 @@ namespace kepler {
             return static_cast<TypeSymbol*>(symbol);
         }
 
-        const auto found_symbols = symbol_table.find_symbol_of_kind(module_id, type_identifier_id, SymbolKind::Type);
+        const auto found_symbols = symbol_table.find_symbols_of_kind(module_id, type_identifier_id, SymbolKind::Type);
         if (!found_symbols.has_value()) {
             return std::unexpected(std::move(found_symbols.error()));
         }

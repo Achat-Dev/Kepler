@@ -85,8 +85,6 @@ namespace kepler {
 
     bool is_overloadable_symbol(SymbolKind symbol_kind) {
         switch (symbol_kind) {
-            case SymbolKind::All:
-                KPL_ASSERT_UNREACHABLE("Cannot determine overloadable for symbol kind '{}'", symbol_kind);
             case SymbolKind::Variable:
                 return false;
             case SymbolKind::Prototype:
@@ -99,8 +97,6 @@ namespace kepler {
 
     std::string get_short_symbol_kind_identifier(SymbolKind symbol_kind) {
         switch (symbol_kind) {
-            case SymbolKind::All:
-                KPL_ASSERT_UNREACHABLE("Cannot determine short symbol identifier for symbol kind '{}'", symbol_kind);
             case SymbolKind::Variable:
                 return "Var";
             case SymbolKind::Prototype:

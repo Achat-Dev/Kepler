@@ -21,6 +21,7 @@
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <expected>
+#include <unordered_set>
 #include <vector>
 
 namespace kepler {
@@ -54,11 +55,18 @@ namespace kepler {
         Symbol* lookup(SymbolId symbol_id);
         // TODO (improvement): Replace all of the searches with dictionary lookups to speed up performance (once all used lookups are known)
         // Note: Finding only searches global scopes after name resolution
-        std::expected<std::vector<Symbol*>, Diagnostic> find_symbol_of_kind(ModuleId module_id, StringId identifier_id, SymbolKind symbol_kind);
-        std::expected<std::vector<Symbol*>, Diagnostic> find_symbol_of_kind(ModuleId module_id,
+        std::expected<std::vector<Symbol*>, Diagnostic> find_symbols_of_kind(ModuleId module_id, StringId identifier_id, SymbolKind symbol_kind);
+        std::expected<std::vector<Symbol*>, Diagnostic> find_symbols_of_kinds(ModuleId module_id,
+            StringId identifier_id,
+            std::unordered_set<SymbolKind> symbol_kinds);
+        std::expected<std::vector<Symbol*>, Diagnostic> find_symbols_of_kind(ModuleId module_id,
             const IdentifierPath& module_path,
             StringId identifier_id,
             SymbolKind symbol_kind);
+        std::expected<std::vector<Symbol*>, Diagnostic> find_symbols_of_kinds(ModuleId module_id,
+            const IdentifierPath& module_path,
+            StringId identifier_id,
+            std::unordered_set<SymbolKind> symbol_kinds);
         void open_scope(ModuleId module_id, ScopeKind scope_kind);
         void close_scope(ModuleId module_id);
         bool is_symbol_visible_in_module(ModuleId module_id, SymbolId symbol_id);
@@ -79,9 +87,9 @@ namespace kepler {
         std::vector<Scope> scopes;
         ArenaAllocator symbol_allocator;
 
-        std::expected<std::vector<Symbol*>, Diagnostic> find_symbol_of_kind(ModuleId module_id,
+        std::expected<std::vector<Symbol*>, Diagnostic> find_symbols_of_kind(ModuleId module_id,
             StringId identifier_id,
-            SymbolKind requested_symbol_kind,
+            std::unordered_set<SymbolKind> requested_symbol_kinds,
             bool is_imported_module,
             bool search_imported_modules,
             bool is_recursive_search);
