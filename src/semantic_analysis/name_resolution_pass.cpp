@@ -1058,7 +1058,11 @@ namespace kepler {
         }
         if (found_symbols.value().empty()) {
             const std::string& type_name = StringPool::get().lookup(type_identifier_id);
-            return std::unexpected(Diagnostic{.code = DiagnosticCode::UnknownType, .message = std::format("Unknown type '{}'", type_name)});
+            std::string message = std::format("Unknown type '{}'", type_name);
+            if (module_path.has_value()) {
+                message += std::format(" in module '{}'", get_full_identifier_from_path(module_path.value()));
+            }
+            return std::unexpected(Diagnostic{.code = DiagnosticCode::UnknownType, .message = std::move(message)});
         }
         KPL_ASSERT_THAT(found_symbols.value().size() == 1); // If multiple types were found it would have been reported as a diagnostic
         Symbol* type_symbol = found_symbols.value()[0];
