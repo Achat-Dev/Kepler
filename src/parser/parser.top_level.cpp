@@ -209,8 +209,22 @@ namespace kepler {
                 return nullptr;
             }
 
+            // Parse type module path
+            std::optional<IdentifierPath> type_module_path = std::nullopt;
+            if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
+                const auto type_module_path_parse_result = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
+                if (!type_module_path_parse_result.has_value()) {
+                    const Diagnostic& diagnostic = type_module_path_parse_result.error();
+                    diagnostic_sink.report(diagnostic.code, diagnostic.message + " in parameter type path", current_token->source_location);
+                    recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
+                    continue;
+                }
+                type_module_path = std::move(type_module_path_parse_result.value());
+            }
+            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
             KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
             parameter_data.push_back({
+                .type_module_path = std::move(type_module_path),
                 .type_identifier_id = std::get<StringId>(parameter_type_token->data),
                 .identifier_id = std::get<StringId>(current_token->data),
                 .type_source_location = parameter_type_token->source_location,
@@ -292,7 +306,7 @@ namespace kepler {
                 continue;
             }
 
-            // Parse module path
+            // Parse type module path
             std::optional<IdentifierPath> type_module_path = std::nullopt;
             if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
                 const auto type_module_path_parse_result = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
@@ -304,6 +318,7 @@ namespace kepler {
                 }
                 type_module_path = std::move(type_module_path_parse_result.value());
             }
+            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
             KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
             const Token* member_type_token = current_token;
 

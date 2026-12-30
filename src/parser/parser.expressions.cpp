@@ -138,6 +138,7 @@ namespace kepler {
                     recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
                     return nullptr;
                 }
+                KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
                 const TokenKind next_token_kind = peek_next_token_kind(1, true);
                 if (next_token_kind == TokenKind::BracketOpen) {
                     KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));

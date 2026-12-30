@@ -278,7 +278,7 @@ namespace kepler {
         for (ParameterData& parameter_data : prototype->parameter_data) {
             KPL_ASSERT_THAT(parameter_data.type_id == TypeId::invalid());
             KPL_ASSERT_THAT(parameter_data.type_identifier_id != StringId::invalid());
-            const auto parameter_type_symbol = resolve_type_identifier_to_type_symbol(parameter_data.type_identifier_id);
+            const auto parameter_type_symbol = resolve_type_identifier_to_type_symbol(parameter_data.type_identifier_id, parameter_data.type_module_path);
             if (!parameter_type_symbol.has_value()) {
                 const Diagnostic& diagnostic = parameter_type_symbol.error();
                 diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), parameter_data.type_source_location);
