@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -753,7 +754,7 @@ namespace kepler {
             return {.poisoned = true};
         }
 
-        const auto type_symbol = resolve_type_identifier_to_type_symbol(statement->type_identifier_id);
+        const auto type_symbol = resolve_type_identifier_to_type_symbol(statement->type_identifier_id, statement->module_path);
         if (!type_symbol.has_value()) {
             const Diagnostic& diagnostic = type_symbol.error();
             diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), statement->source_location);
@@ -1031,7 +1032,11 @@ namespace kepler {
         return {.poisoned = false};
     }
 
-    std::expected<TypeSymbol*, Diagnostic> NameResolutionPass::resolve_type_identifier_to_type_symbol(StringId type_identifier_id) const {
+    // clang-format off
+    std::expected<TypeSymbol*, Diagnostic> NameResolutionPass::resolve_type_identifier_to_type_symbol(StringId type_identifier_id,
+        const std::optional<IdentifierPath>& module_path) const
+    {
+        // clang-format on
         KPL_ASSERT_THAT(module_id != ModuleId::invalid());
         KPL_ASSERT_THAT(type_identifier_id != StringId::invalid());
         const auto it = builtin_type_symbol_ids.find(type_identifier_id);
@@ -1042,7 +1047,12 @@ namespace kepler {
             return static_cast<TypeSymbol*>(symbol);
         }
 
-        const auto found_symbols = symbol_table.find_symbols_of_kind(module_id, type_identifier_id, SymbolKind::Type);
+        std::expected<std::vector<Symbol*>, Diagnostic> found_symbols;
+        if (module_path.has_value()) {
+            found_symbols = symbol_table.find_symbols_of_kind(module_id, module_path.value(), type_identifier_id, SymbolKind::Type);
+        } else {
+            found_symbols = symbol_table.find_symbols_of_kind(module_id, type_identifier_id, SymbolKind::Type);
+        }
         if (!found_symbols.has_value()) {
             return std::unexpected(std::move(found_symbols.error()));
         }

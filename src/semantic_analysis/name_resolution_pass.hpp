@@ -39,9 +39,11 @@
 #include "type_system/type.hpp"
 #include "type_system/type_table.hpp"
 #include "utils/assert.h"
+#include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -103,7 +105,8 @@ namespace kepler {
         NameResolutionResult resolve_unary_expression(UnaryExpression* expression) const;
         NameResolutionResult resolve_variable_expression(VariableExpression* expression, SymbolId variable_symbol_id) const;
 
-        std::expected<TypeSymbol*, Diagnostic> resolve_type_identifier_to_type_symbol(StringId type_identifier_id) const;
+        std::expected<TypeSymbol*, Diagnostic> resolve_type_identifier_to_type_symbol(StringId type_identifier_id,
+            const std::optional<IdentifierPath>& module_path = std::nullopt) const;
 
         template <typename T>
         // clang-format off

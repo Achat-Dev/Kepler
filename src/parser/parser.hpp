@@ -113,7 +113,7 @@ namespace kepler {
             SourceLocation for_source_location);
         void recover_for_definition_and_parse_body(SourceLocation source_location);
         ReturnStatement* parse_return();
-        VariableDefinitionStatement* parse_variable_definition();
+        VariableDefinitionStatement* parse_variable_definition(std::optional<IdentifierPath> type_module_path);
 
         template <TokenKind... T>
         struct SynchronizationSet {};

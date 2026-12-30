@@ -247,6 +247,7 @@ namespace kepler {
         const auto literal_data = current_token->data;
         next_token(true); // eat the literal
 
+        // TODO (improvement): Replace with std::visit
         if (std::holds_alternative<double>(literal_data)) {
             return allocator->allocate<FloatingPointLiteralExpression>(std::get<double>(literal_data), source_location);
         } else if (std::holds_alternative<IntegerLiteralTokenData>(literal_data)) {

@@ -65,7 +65,7 @@ namespace kepler {
             current_token->token_kind);
         switch (peek_next_token_kind(1, true)) {
             case TokenKind::Identifier:
-                return parse_variable_definition();
+                return parse_variable_definition(std::nullopt);
             case TokenKind::CompoundAssignment:
             case TokenKind::Assignment: {
                 KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
@@ -85,19 +85,27 @@ namespace kepler {
                     return nullptr;
                 }
                 const TokenKind next_token_kind = peek_next_token_kind(1, true);
-                if (next_token_kind == TokenKind::BracketOpen) {
-                    KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
-                    const IdentifierPath identifier_path = identifier_id_to_path(std::get<StringId>(current_token->data), current_token->source_location);
-                    next_token(true); // eat last identifier
-                    return parse_call(std::move(module_path.value()), std::move(identifier_path));
-                } else if (next_token_kind == TokenKind::Dot) {
-                    const auto callee_identifier = parse_identifier_path(TokenKind::Dot, IdentifierPathParseKind::IncludeLastIdentifier, "in member path");
-                    if (!callee_identifier.has_value()) {
-                        return nullptr;
+                switch (next_token_kind) {
+                    case TokenKind::Identifier: {
+                        return parse_variable_definition(std::move(module_path.value()));
                     }
-                    if (current_token->token_kind == TokenKind::BracketOpen) {
-                        return parse_call(std::move(module_path.value()), std::move(callee_identifier.value()));
+                    case TokenKind::BracketOpen: {
+                        KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
+                        const IdentifierPath identifier_path = identifier_id_to_path(std::get<StringId>(current_token->data), current_token->source_location);
+                        next_token(true); // eat last identifier
+                        return parse_call(std::move(module_path.value()), std::move(identifier_path));
                     }
+                    case TokenKind::Dot: {
+                        const auto callee_identifier = parse_identifier_path(TokenKind::Dot, IdentifierPathParseKind::IncludeLastIdentifier, "in member path");
+                        if (!callee_identifier.has_value()) {
+                            return nullptr;
+                        }
+                        if (current_token->token_kind == TokenKind::BracketOpen) {
+                            return parse_call(std::move(module_path.value()), std::move(callee_identifier.value()));
+                        }
+                    }
+                    default:
+                        break;
                 }
                 break;
             }
@@ -409,7 +417,9 @@ namespace kepler {
         AssignmentStatement* assignment_statement = allocator->allocate<AssignmentStatement>(variable,
             start_value,
             variable_identifier_token->source_location);
-        VariableDefinitionStatement* variable_definition_statement = allocator->allocate<VariableDefinitionStatement>(variable_type_id,
+        const IdentifierPath type_identifier_path = identifier_id_to_path(variable_type_id, variable_type_token->source_location);
+        VariableDefinitionStatement* variable_definition_statement = allocator->allocate<VariableDefinitionStatement>(std::nullopt,
+            variable_type_id,
             variable_identifier_id,
             assignment_statement,
             variable_type_token->source_location);
@@ -462,16 +472,14 @@ namespace kepler {
         }
     }
 
-    VariableDefinitionStatement* Parser::parse_variable_definition() {
+    VariableDefinitionStatement* Parser::parse_variable_definition(std::optional<IdentifierPath> type_module_path) {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);
         KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier,
             "Required token: '{}', received: '{}'",
             TokenKind::Identifier,
             current_token->token_kind);
-        const SourceLocation& type_source_location = current_token->source_location;
-        KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
-        const StringId type_id = std::get<StringId>(current_token->data);
+        const Token* type_token = current_token;
         next_token(true); // eat type identifier
         if (current_token->token_kind != TokenKind::Identifier) {
             diagnostic_sink.report(DiagnosticCode::UnexpectedToken,
@@ -496,7 +504,13 @@ namespace kepler {
         if (!assignment_statement) {
             return nullptr; // parse_assignment already recovered, so no need to recover here
         }
-        return allocator->allocate<VariableDefinitionStatement>(type_id, identifier_id, assignment_statement, type_source_location);
+        KPL_ASSERT_THAT(std::holds_alternative<StringId>(type_token->data));
+        const StringId type_identifier_id = std::get<StringId>(type_token->data);
+        return allocator->allocate<VariableDefinitionStatement>(std::move(type_module_path),
+            type_identifier_id,
+            identifier_id,
+            assignment_statement,
+            type_token->source_location);
     }
 
 }
