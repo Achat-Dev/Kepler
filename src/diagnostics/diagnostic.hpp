@@ -67,6 +67,7 @@ namespace kepler {
         TypeMismatch,
         TypeCannotBeUsedAsIdentifier,
         InvalidVariableType,
+        InvalidEnumType,
         MismatchingCastReturnType,
         // Symbol stuff
         UnknownSymbol,

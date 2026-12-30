@@ -48,6 +48,7 @@ namespace kepler {
         Export,
         Extern,
         Struct,
+        Enum,
         Return,
         End,
         If,
@@ -137,6 +138,8 @@ struct std::formatter<kepler::TokenKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("extern", ctx);
             case kepler::TokenKind::Struct:
                 return std::formatter<std::string>::format("struct", ctx);
+            case kepler::TokenKind::Enum:
+                return std::formatter<std::string>::format("enum", ctx);
             case kepler::TokenKind::Return:
                 return std::formatter<std::string>::format("return", ctx);
             case kepler::TokenKind::End:
@@ -177,6 +180,7 @@ struct std::formatter<kepler::Token> : std::formatter<std::string> {
             case kepler::TokenKind::Export:
             case kepler::TokenKind::Extern:
             case kepler::TokenKind::Struct:
+            case kepler::TokenKind::Enum:
             case kepler::TokenKind::Return:
             case kepler::TokenKind::End:
             case kepler::TokenKind::If:

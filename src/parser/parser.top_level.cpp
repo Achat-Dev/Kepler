@@ -9,6 +9,8 @@
 
 #include "parser/parser.hpp"
 #include "ast/ast_node.hpp"
+#include "ast/enum.hpp"
+#include "ast/expressions/literals/integer_literal_expression.hpp"
 #include "ast/extern.hpp"
 #include "ast/function.hpp"
 #include "ast/prototype.hpp"
@@ -91,6 +93,9 @@ namespace kepler {
                 break;
             case TokenKind::Struct:
                 return parse_struct(LinkageKind::Export, source_location);
+                break;
+            case TokenKind::Enum:
+                return parse_enum(LinkageKind::Export, source_location);
                 break;
             case TokenKind::Identifier:
                 return parse_top_level_identifier(LinkageKind::Export, source_location);
@@ -306,6 +311,91 @@ namespace kepler {
             std::move(members),
             linkage_kind,
             identifier_token->source_location,
+            std::move(linkage_source_location));
+    }
+
+    Enum* Parser::parse_enum(LinkageKind linkage_kind, SourceLocation linkage_source_location) {
+        KPL_ASSERT_NOT_NULLPTR(allocator);
+        KPL_ASSERT_NOT_NULLPTR(current_token);
+        KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Enum);
+        const SourceLocation& enum_source_location = current_token->source_location;
+        next_token(true); // eat 'enum' keyword
+        if (current_token->token_kind != TokenKind::Identifier) {
+            diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected identifier after 'struct'", current_token->source_location);
+            recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
+            return nullptr;
+        }
+
+        KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
+        const Token* identifier_token = current_token;
+        next_token(true); // eat identifier
+
+        StringId underlying_type_identifier_id;
+        SourceLocation underlying_type_source_location;
+        // Underlying type is explicitely specified
+        if (current_token->token_kind == TokenKind::Colon) {
+            next_token(true); // eat ':'
+            if (current_token->token_kind != TokenKind::Identifier) {
+                diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected type after colon in enum definition", current_token->source_location);
+                recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
+                return nullptr;
+            }
+            KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
+            underlying_type_identifier_id = std::get<StringId>(current_token->data);
+            underlying_type_source_location = current_token->source_location;
+            next_token(true); // eat type identifier
+        }
+
+        std::vector<EnumNodeMember> members;
+        while (current_token->token_kind != TokenKind::End) {
+            if (current_token->token_kind == TokenKind::EndOfFile) {
+                const StringId identifier_id = std::get<StringId>(identifier_token->data);
+                const std::string message = std::format("enum '{}' was not closed with an 'end' keyword", StringPool::get().lookup(identifier_id));
+                diagnostic_sink.report(DiagnosticCode::MissingEndKeyword, std::move(message), enum_source_location);
+                return nullptr;
+            }
+
+            if (current_token->token_kind != TokenKind::Identifier) {
+                diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected identifier for enum value", current_token->source_location);
+                recover(SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
+                continue;
+            }
+            KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
+            const Token* value_identifier_token = current_token;
+            next_token(true);
+
+            IntegerLiteralExpression* expression = nullptr;
+            if (current_token->token_kind == TokenKind::Assignment) {
+                next_token(true); // eat '='
+                // TODO: This should also allow for negative values
+                if (current_token->token_kind != TokenKind::Literal || !std::holds_alternative<IntegerLiteralTokenData>(current_token->data)) {
+                    diagnostic_sink.report(DiagnosticCode::UnexpectedToken,
+                        "Expected integer literal after '=' for enum value",
+                        current_token->source_location);
+                    recover(SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
+                    continue;
+                }
+                const IntegerLiteralTokenData token_data = std::get<IntegerLiteralTokenData>(current_token->data);
+                expression = allocator->allocate<IntegerLiteralExpression>(token_data.literal_id,
+                    token_data.format_kind,
+                    current_token->source_location);
+                next_token(true); // eat integer literal
+            }
+
+            members.push_back({
+                .identifier_id = std::get<StringId>(value_identifier_token->data),
+                .identifier_source_location = value_identifier_token->source_location,
+                .literal_expression = expression,
+            });
+        }
+
+        next_token(true); // eat 'end'
+        return allocator->allocate<Enum>(std::get<StringId>(identifier_token->data),
+            underlying_type_identifier_id,
+            std::move(members),
+            linkage_kind,
+            identifier_token->source_location,
+            std::move(underlying_type_source_location),
             std::move(linkage_source_location));
     }
 

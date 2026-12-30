@@ -12,6 +12,7 @@
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
 #include "ast/ast_pass.hpp"
+#include "ast/enum.hpp"
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/member_expression.hpp"
@@ -71,8 +72,7 @@ namespace kepler {
         std::unordered_map<StringId, SymbolId> builtin_type_symbol_ids;
 
         void register_builtin_type_symbol(TypeKind type_kind);
-        void create_struct_symbols_and_types(const std::vector<Struct*>& struct_nodes);
-        void create_struct_symbol(Struct* struct_node);
+        void create_types_and_type_symbols(const std::vector<TypeNode*>& type_nodes);
         void create_prototype_symbols(const std::vector<ASTNode*>& top_level_nodes);
         NameResolutionResult create_prototype_symbol(Prototype* prototype, LinkageKind linkage_kind, const SourceLocation& linkage_source_location) const;
         NameResolutionResult ensure_special_method_semantics(Prototype* prototype,
@@ -83,7 +83,9 @@ namespace kepler {
             const OperatorSignatureData& expected_signature,
             const OperatorSignatureData& actual_signature) const;
 
-        void create_struct_members(const std::vector<Struct*>& struct_nodes);
+        void create_type_members(const std::vector<TypeNode*>& type_nodes);
+        void create_struct_members(Struct* struct_node);
+        void create_enum_members(Enum* enum_node);
         NameResolutionResult resolve_nodes(std::vector<ASTNode*>& nodes) const;
         NameResolutionResult resolve_node(ASTNode* node) const;
         void resolve_extern(Extern* ext) const;

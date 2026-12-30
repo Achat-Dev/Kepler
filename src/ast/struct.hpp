@@ -26,9 +26,7 @@ namespace kepler {
         SourceLocation identifier_source_location;
     };
 
-    struct Struct : ExportableNode {
-        StringId identifier_id;
-        TypeId type_id;
+    struct Struct : TypeNode {
         std::vector<StructNodeMember> members;
 
         Struct(StringId identifier_id,
@@ -36,8 +34,7 @@ namespace kepler {
             LinkageKind linkage_kind,
             SourceLocation source_location,
             SourceLocation linkage_source_location)
-            : ExportableNode(ASTNodeKind::Struct, linkage_kind, std::move(source_location), std::move(linkage_source_location)),
-              identifier_id(identifier_id),
+            : TypeNode(ASTNodeKind::Struct, identifier_id, linkage_kind, std::move(source_location), std::move(linkage_source_location)),
               members(std::move(members)) {}
     };
 

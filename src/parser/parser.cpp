@@ -10,6 +10,7 @@
 #include "parser/parser.hpp"
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
+#include "ast/enum.hpp"
 #include "ast/extern.hpp"
 #include "ast/statements/import_statement.hpp"
 #include "ast/statements/module_statement.hpp"
@@ -61,10 +62,14 @@ namespace kepler {
                 case TokenKind::Export: {
                     ExportableNode* ast_node = parse_export();
                     if (ast_node) {
-                        if (ast_node->node_kind == ASTNodeKind::Struct) {
-                            ast.struct_nodes.push_back(static_cast<Struct*>(ast_node));
-                        } else {
-                            ast.top_level_nodes.push_back(ast_node);
+                        switch (ast_node->node_kind) {
+                            case ASTNodeKind::Struct:
+                            case ASTNodeKind::Enum:
+                                ast.type_nodes.push_back(static_cast<TypeNode*>(ast_node));
+                                break;
+                            default:
+                                ast.top_level_nodes.push_back(ast_node);
+                                break;
                         }
                     }
                     break;
@@ -83,7 +88,16 @@ namespace kepler {
                     linkage_source_location.size = 1;
                     Struct* ast_node = parse_struct(LinkageKind::Intern, std::move(linkage_source_location));
                     if (ast_node) {
-                        ast.struct_nodes.push_back(ast_node);
+                        ast.type_nodes.push_back(ast_node);
+                    }
+                    break;
+                }
+                case TokenKind::Enum: {
+                    SourceLocation linkage_source_location = current_token->source_location;
+                    linkage_source_location.size = 1;
+                    Enum* ast_node = parse_enum(LinkageKind::Intern, std::move(linkage_source_location));
+                    if (ast_node) {
+                        ast.type_nodes.push_back(ast_node);
                     }
                     break;
                 }

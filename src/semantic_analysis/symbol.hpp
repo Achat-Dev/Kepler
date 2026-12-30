@@ -92,8 +92,6 @@ namespace kepler {
         }
     };
 
-    class SymbolTable;
-
     struct TypeSymbol : Symbol {
         std::vector<SymbolId> method_symbol_ids;
 
@@ -106,6 +104,8 @@ namespace kepler {
             return SymbolKind::Type;
         }
     };
+
+    class SymbolTable;
 
     struct SymbolDiagnosticSorter {
         SymbolTable* symbol_table;

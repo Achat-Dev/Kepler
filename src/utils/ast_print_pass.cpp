@@ -100,10 +100,10 @@ namespace kepler {
             }
 
             // Print structs
-            for (size_t i = 0; i < ast.struct_nodes.size(); i++) {
-                KPL_ASSERT_NOT_NULLPTR(ast.struct_nodes[i]);
-                bool is_last = ast.top_level_nodes.size() == 0 && i == ast.struct_nodes.size() - 1;
-                print_struct(static_cast<const Struct*>(ast.struct_nodes[i]), "", is_last);
+            for (size_t i = 0; i < ast.type_nodes.size(); i++) {
+                KPL_ASSERT_NOT_NULLPTR(ast.type_nodes[i]);
+                bool is_last = ast.top_level_nodes.size() == 0 && i == ast.type_nodes.size() - 1;
+                print_struct(static_cast<const Struct*>(ast.type_nodes[i]), "", is_last);
             }
 
             // Print other top level nodes

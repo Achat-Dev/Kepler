@@ -40,6 +40,7 @@ namespace kepler {
             register_keyword("export", TokenKind::Export);
             register_keyword("extern", TokenKind::Extern);
             register_keyword("struct", TokenKind::Struct);
+            register_keyword("enum", TokenKind::Enum);
             register_keyword("return", TokenKind::Return);
             register_keyword("end", TokenKind::End);
             register_keyword("if", TokenKind::If);
@@ -314,8 +315,9 @@ namespace kepler {
         KPL_ASSERT_THAT(file->content.size() >= identifier_start_position + identifier_length);
         const StringId identifier_id = StringPool::get().store(file->content.substr(identifier_start_position, identifier_length));
 
-        if (keyword_map.contains(identifier_id)) {
-            Token token = keyword_map[identifier_id];
+        const auto it = keyword_map.find(identifier_id);
+        if (it != keyword_map.end()) {
+            Token token = it->second;
             token.source_location.file_id = file->id;
             token.source_location.position = identifier_start_position;
             return token;

@@ -129,7 +129,7 @@ namespace kepler {
                 KPL_ASSERT_THAT(emplaced);
                 current_llvm_module = it->second.get();
             }
-            forward_declare_structs(ast.struct_nodes);
+            forward_declare_types(ast.type_nodes);
             forward_declare_prototypes(ast.top_level_nodes);
         }
         current_llvm_module = nullptr;
@@ -138,7 +138,7 @@ namespace kepler {
         for (const AbstractSyntaxTree& ast : asts) {
             KPL_ASSERT_THAT(llvm_modules.contains(ast.module_statement->module_id));
             current_llvm_module = llvm_modules[ast.module_statement->module_id].get();
-            codegen_struct_bodies(ast.struct_nodes);
+            codegen_type_bodies(ast.type_nodes);
         }
 
         // Code generation
@@ -246,23 +246,41 @@ namespace kepler {
         return llvm_types[type_id];
     }
 
-    void CodegenPass::forward_declare_structs(const std::vector<Struct*>& struct_nodes) {
-        for (const Struct* struct_node : struct_nodes) {
-            KPL_ASSERT_NOT_NULLPTR(struct_node);
-            KPL_ASSERT_THAT(struct_node->identifier_id != StringId::invalid());
-            KPL_ASSERT_THAT(struct_node->type_id != TypeId::invalid());
-            const StringId mangled_identifier_id = create_mangled_identifier(struct_node->identifier_id);
-            const Type* type = type_table.lookup(struct_node->type_id);
-            llvm::StructType* llvm_type = llvm::StructType::create(context, StringPool::get().lookup(mangled_identifier_id));
-            KPL_ASSERT_THAT(!llvm_types.contains(struct_node->type_id));
-            const auto [it, emplaced] = llvm_types.emplace(struct_node->type_id, llvm_type);
-            KPL_ASSERT_THAT(emplaced);
+    void CodegenPass::forward_declare_types(const std::vector<TypeNode*>& type_nodes) {
+        for (const TypeNode* type_node : type_nodes) {
+            KPL_ASSERT_NOT_NULLPTR(type_node);
+            KPL_ASSERT_THAT(type_node->identifier_id != StringId::invalid());
+            KPL_ASSERT_THAT(type_node->type_id != TypeId::invalid());
+            KPL_ASSERT_THAT(type_node->node_kind != ASTNodeKind::Poison);
+            switch (type_node->node_kind) {
+                case ASTNodeKind::Struct:
+                    forward_declare_struct(static_cast<const Struct*>(type_node));
+                    break;
+                case ASTNodeKind::Enum:
+                    break;
+                default:
+                    KPL_ASSERT_UNREACHABLE("Cannot forward declare type with node kind '{}'", static_cast<int>(type_node->node_kind));
+            }
         }
+    }
+
+    void CodegenPass::forward_declare_struct(const Struct* struct_node) {
+        KPL_ASSERT_NOT_NULLPTR(struct_node);
+        KPL_ASSERT_THAT(struct_node->identifier_id != StringId::invalid());
+        KPL_ASSERT_THAT(struct_node->type_id != TypeId::invalid());
+        KPL_ASSERT_THAT(struct_node->node_kind != ASTNodeKind::Poison);
+        const StringId mangled_identifier_id = create_mangled_identifier(struct_node->identifier_id);
+        const Type* type = type_table.lookup(struct_node->type_id);
+        llvm::StructType* llvm_type = llvm::StructType::create(context, StringPool::get().lookup(mangled_identifier_id));
+        KPL_ASSERT_THAT(!llvm_types.contains(struct_node->type_id));
+        const auto [it, emplaced] = llvm_types.emplace(struct_node->type_id, llvm_type);
+        KPL_ASSERT_THAT(emplaced);
     }
 
     void CodegenPass::forward_declare_prototypes(const std::vector<ASTNode*>& nodes) {
         for (const ASTNode* node : nodes) {
             KPL_ASSERT_NOT_NULLPTR(node);
+            KPL_ASSERT_THAT(node->node_kind != ASTNodeKind::Poison);
             switch (node->node_kind) {
                 case ASTNodeKind::Extern: {
                     const Extern* ext = static_cast<const Extern*>(node);
@@ -331,22 +349,37 @@ namespace kepler {
         llvm_values[prototype->symbol_id] = function;
     }
 
-    void CodegenPass::codegen_struct_bodies(const std::vector<Struct*>& struct_nodes) {
-        for (const Struct* struct_node : struct_nodes) {
-            KPL_ASSERT_NOT_NULLPTR(struct_node);
-            std::vector<llvm::Type*> member_types;
-            member_types.reserve(struct_node->members.size());
-            for (const StructNodeMember& member : struct_node->members) {
-                KPL_ASSERT_THAT(member.type_id != TypeId::invalid());
-                member_types.push_back(get_llvm_type(member.type_id));
+    void CodegenPass::codegen_type_bodies(const std::vector<TypeNode*>& type_nodes) {
+        for (const TypeNode* type_node : type_nodes) {
+            KPL_ASSERT_NOT_NULLPTR(type_node);
+            KPL_ASSERT_THAT(type_node->node_kind != ASTNodeKind::Poison);
+            switch (type_node->node_kind) {
+                case ASTNodeKind::Struct:
+                    codegen_struct_body(static_cast<const Struct*>(type_node));
+                    break;
+                case ASTNodeKind::Enum:
+                    break;
+                default:
+                    KPL_ASSERT_UNREACHABLE("Cannot codegen type bodies for node kind '{}'", static_cast<int>(type_node->node_kind));
             }
-
-            KPL_ASSERT_THAT(struct_node->type_id != TypeId::invalid());
-            llvm::Type* llvm_type = get_llvm_type(struct_node->type_id);
-            KPL_ASSERT_THAT(llvm::isa<llvm::StructType>(llvm_type));
-            llvm::StructType* llvm_struct_type = llvm::cast<llvm::StructType>(llvm_type);
-            llvm_struct_type->setBody(member_types, false);
         }
+    }
+
+    void CodegenPass::codegen_struct_body(const Struct* struct_node) {
+        KPL_ASSERT_NOT_NULLPTR(struct_node);
+        KPL_ASSERT_THAT(struct_node->node_kind != ASTNodeKind::Poison);
+        std::vector<llvm::Type*> member_types;
+        member_types.reserve(struct_node->members.size());
+        for (const StructNodeMember& member : struct_node->members) {
+            KPL_ASSERT_THAT(member.type_id != TypeId::invalid());
+            member_types.push_back(get_llvm_type(member.type_id));
+        }
+
+        KPL_ASSERT_THAT(struct_node->type_id != TypeId::invalid());
+        llvm::Type* llvm_type = get_llvm_type(struct_node->type_id);
+        KPL_ASSERT_THAT(llvm::isa<llvm::StructType>(llvm_type));
+        llvm::StructType* llvm_struct_type = llvm::cast<llvm::StructType>(llvm_type);
+        llvm_struct_type->setBody(member_types, false);
     }
 
     void CodegenPass::codegen_nodes(const std::vector<ASTNode*>& nodes) {
@@ -364,6 +397,7 @@ namespace kepler {
         switch (node->node_kind) {
             case ASTNodeKind::Poison:
             case ASTNodeKind::Struct:
+            case ASTNodeKind::Enum:
             case ASTNodeKind::Prototype:
             case ASTNodeKind::ImportStatement:
             case ASTNodeKind::ModuleStatement:
@@ -1144,6 +1178,7 @@ namespace kepler {
             case TypeKind::Void:
             case TypeKind::String:
             case TypeKind::Struct:
+            case TypeKind::Enum:
                 KPL_ASSERT_UNREACHABLE("Can't create a builtin cast to target type '{}'", *target_type);
 
             case TypeKind::Bool:

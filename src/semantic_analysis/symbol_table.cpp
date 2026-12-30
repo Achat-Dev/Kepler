@@ -160,20 +160,20 @@ namespace kepler {
         return imported_module->id;
     }
 
-    std::expected<SymbolId, Diagnostic> SymbolTable::create_struct(ModuleId module_id, StringId identifier_id, LinkageKind linkage_kind, bool is_builtin) {
+    std::expected<SymbolId, Diagnostic> SymbolTable::create_type(ModuleId module_id, StringId identifier_id, LinkageKind linkage_kind, bool is_builtin) {
         KPL_ASSERT_THAT(module_id.value < modules.size(), "Module count: {}, received id: {}", modules.size(), module_id.value);
         KPL_ASSERT_THAT(identifier_id != StringId::invalid());
         Module& module = modules[module_id.value];
         KPL_ASSERT_THAT(module.current_scope_id.value < scopes.size(), "Scope count: {}, received id: {}", scopes.size(), module.current_scope_id.value);
-        KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Structs can only be defined on the top level
-        // Structs are created first, so this can only return other structs
-        const auto found_symbol = find_symbol_of_kind(module_id, identifier_id, SymbolKind::All, false, false, true);
-        KPL_ASSERT_THAT(found_symbol.has_value());
-        const std::vector<Symbol*> existing_symbols = found_symbol.value();
+        KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Types can only be defined on the top level
+        // Types are created first, so this can only return other Types
+        const auto found_symbols = find_symbol_of_kind(module_id, identifier_id, SymbolKind::All, false, false, true);
+        KPL_ASSERT_THAT(found_symbols.has_value());
+        const std::vector<Symbol*> existing_symbols = found_symbols.value();
         if (!existing_symbols.empty()) {
             return std::unexpected(Diagnostic{
                 .code = DiagnosticCode::SymbolAlreadyExists,
-                .message = std::format("Struct with name '{}' already exists in module '{}'",
+                .message = std::format("Type with name '{}' already exists in module '{}'",
                     StringPool::get().lookup(identifier_id),
                     StringPool::get().lookup(module.full_identifier_id)),
             });

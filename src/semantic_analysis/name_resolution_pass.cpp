@@ -10,6 +10,7 @@
 #include "semantic_analysis/name_resolution_pass.hpp"
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
+#include "ast/enum.hpp"
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
@@ -84,16 +85,18 @@ namespace kepler {
             KPL_ASSERT_NOT_NULLPTR(ast.module_statement);
             KPL_ASSERT_THAT(ast.module_statement->module_id != ModuleId::invalid());
             module_id = ast.module_statement->module_id;
-            create_struct_symbols_and_types(ast.struct_nodes);
+            create_types_and_type_symbols(ast.type_nodes);
         }
 
-        // Create prototype symbols and struct members (requires all types to exist)
+        // Create prototype symbols and type members (requires all types to exist)
+        // The enum members could theorectially be created in the previous loop, which could save a bit of performance,
+        // but I think it's cleaner this way
         for (AbstractSyntaxTree& ast : asts) {
             KPL_ASSERT_NOT_NULLPTR(ast.module_statement);
             KPL_ASSERT_THAT(ast.module_statement->module_id != ModuleId::invalid());
             module_id = ast.module_statement->module_id;
             create_prototype_symbols(ast.top_level_nodes);
-            create_struct_members(ast.struct_nodes);
+            create_type_members(ast.type_nodes);
         }
 
         // Resolve all remaining names (requires all types and prototypes to exists)
@@ -108,21 +111,56 @@ namespace kepler {
         module_id = ModuleId::invalid();
     }
 
-    void NameResolutionPass::create_struct_symbols_and_types(const std::vector<Struct*>& struct_nodes) {
+    void NameResolutionPass::create_types_and_type_symbols(const std::vector<TypeNode*>& type_nodes) {
         KPL_ASSERT_THAT(module_id != ModuleId::invalid());
-        for (Struct* struct_node : struct_nodes) {
-            KPL_ASSERT_THAT(struct_node->type_id == TypeId::invalid());
-            const auto symbol_id = symbol_table.create_struct(module_id, struct_node->identifier_id, struct_node->linkage_kind, false);
+        for (TypeNode* type_node : type_nodes) {
+            // Create symbol
+            KPL_ASSERT_THAT(type_node->identifier_id != StringId::invalid());
+            KPL_ASSERT_THAT(type_node->type_id == TypeId::invalid());
+            const auto symbol_id = symbol_table.create_type(module_id, type_node->identifier_id, type_node->linkage_kind, false);
             if (!symbol_id.has_value()) {
                 const Diagnostic& diagnostic = symbol_id.error();
-                diagnostic_sink.report(diagnostic.code, diagnostic.message, struct_node->source_location);
-                struct_node->node_kind = ASTNodeKind::Poison;
+                diagnostic_sink.report(diagnostic.code, diagnostic.message, type_node->source_location);
+                type_node->node_kind = ASTNodeKind::Poison;
                 continue;
             }
-            const TypeId type_id = type_table.create_struct(struct_node->identifier_id, symbol_id.value());
+
+            // Create type
+            TypeId type_id;
+            switch (type_node->node_kind) {
+                case ASTNodeKind::Struct: {
+                    type_id = type_table.create_struct(type_node->identifier_id, symbol_id.value());
+                    break;
+                }
+                case ASTNodeKind::Enum: {
+                    Enum* enum_node = static_cast<Enum*>(type_node);
+                    TypeId underlying_type_id;
+                    // Determining the underlying type id here is ok because it can only be a builtin integer type, which already exists
+                    if (enum_node->underlying_type_identifier_id == StringId::invalid()) {
+                        underlying_type_id = get_builtin_type_id(TypeKind::I32);
+                    } else {
+                        const auto underlying_type_symbol = resolve_type_identifier_to_type_symbol(enum_node->underlying_type_identifier_id);
+                        if (!underlying_type_symbol.has_value()) {
+                            const Diagnostic& diagnostic = underlying_type_symbol.error();
+                            diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), enum_node->underlying_type_source_location);
+                            enum_node->node_kind = ASTNodeKind::Poison;
+                            continue;
+                        }
+                        KPL_ASSERT_NOT_NULLPTR(underlying_type_symbol.value());
+                        KPL_ASSERT_THAT(underlying_type_symbol.value()->type_id != TypeId::invalid());
+                        underlying_type_id = underlying_type_symbol.value()->type_id;
+                    }
+                    enum_node->underlying_type_id = underlying_type_id;
+                    type_id = type_table.create_enum(enum_node->identifier_id, symbol_id.value(), underlying_type_id);
+                    break;
+                }
+                default:
+                    KPL_ASSERT_UNREACHABLE("Cannot create types and type symbols for node kind '{}'", static_cast<int>(type_node->node_kind));
+            }
+            KPL_ASSERT_THAT(type_id != TypeId::invalid());
             Symbol* symbol = symbol_table.lookup(symbol_id.value());
             symbol->type_id = type_id;
-            struct_node->type_id = type_id;
+            type_node->type_id = type_id;
         }
     }
 
@@ -398,56 +436,95 @@ namespace kepler {
         }
     }
 
-    void NameResolutionPass::create_struct_members(const std::vector<Struct*>& struct_nodes) {
-        for (Struct* struct_node : struct_nodes) {
-            KPL_ASSERT_NOT_NULLPTR(struct_node);
-            KPL_ASSERT_THAT(struct_node->identifier_id != StringId::invalid());
-            KPL_ASSERT_THAT(struct_node->type_id != TypeId::invalid());
-            std::vector<StructNodeMember> valid_members;
-            for (StructNodeMember& member : struct_node->members) {
-                KPL_ASSERT_THAT(member.type_identifier_id != StringId::invalid());
-                KPL_ASSERT_THAT(member.type_id == TypeId::invalid());
-                // Check if valid type
-                const auto type_symbol = resolve_type_identifier_to_type_symbol(member.type_identifier_id);
-                if (!type_symbol.has_value()) {
-                    const Diagnostic& diagnostic = type_symbol.error();
-                    diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), member.type_source_location);
-                    struct_node->node_kind = ASTNodeKind::Poison;
-                    continue;
-                }
-                KPL_ASSERT_NOT_NULLPTR(type_symbol.value());
-                KPL_ASSERT_THAT(type_symbol.value()->type_id != TypeId::invalid());
-                member.type_id = type_symbol.value()->type_id;
-                // Check if valid identifier
-                const auto identifier_type_symbol = resolve_type_identifier_to_type_symbol(member.identifier_id);
-                if (identifier_type_symbol.has_value()) {
-                    const std::string message = std::format("Type name '{}' cannot be used as an identifier",
-                        StringPool::get().lookup(member.identifier_id));
-                    diagnostic_sink.report(DiagnosticCode::TypeCannotBeUsedAsIdentifier, std::move(message), member.identifier_source_location);
-                    struct_node->node_kind = ASTNodeKind::Poison;
-                    continue;
-                }
-                // Check if duplicate identifier
-                bool is_duplicate_member = false;
-                for (const StructNodeMember& valid_member : valid_members) {
-                    if (member.identifier_id == valid_member.identifier_id) {
-                        const std::string message = std::format("Member with identifier '{}' already exists in struct '{}'",
-                            StringPool::get().lookup(member.identifier_id),
-                            StringPool::get().lookup(struct_node->identifier_id));
-                        diagnostic_sink.report(DiagnosticCode::MemberAlreadyExists, std::move(message), member.identifier_source_location);
-                        struct_node->node_kind = ASTNodeKind::Poison;
-                        is_duplicate_member = true;
-                        break;
-                    }
-                }
-                if (is_duplicate_member) {
-                    continue;
-                }
-
-                valid_members.push_back(member);
+    void NameResolutionPass::create_type_members(const std::vector<TypeNode*>& type_nodes) {
+        for (TypeNode* type_node : type_nodes) {
+            KPL_ASSERT_NOT_NULLPTR(type_node);
+            KPL_ASSERT_THAT(type_node->identifier_id != StringId::invalid());
+            KPL_ASSERT_THAT(type_node->type_id != TypeId::invalid());
+            switch (type_node->node_kind) {
+                case ASTNodeKind::Struct:
+                    create_struct_members(static_cast<Struct*>(type_node));
+                    break;
+                case ASTNodeKind::Enum:
+                    create_enum_members(static_cast<Enum*>(type_node));
+                    break;
+                default:
+                    KPL_ASSERT_UNREACHABLE("Cannot create type members for node kind '{}'", type_node->node_kind);
             }
-            type_table.create_struct_members(struct_node->type_id, valid_members);
         }
+    }
+
+    void NameResolutionPass::create_struct_members(Struct* struct_node) {
+        std::vector<StructNodeMember> valid_members;
+        for (StructNodeMember& member : struct_node->members) {
+            KPL_ASSERT_THAT(member.type_identifier_id != StringId::invalid());
+            KPL_ASSERT_THAT(member.type_id == TypeId::invalid());
+            // Check if valid type
+            const auto type_symbol = resolve_type_identifier_to_type_symbol(member.type_identifier_id);
+            if (!type_symbol.has_value()) {
+                const Diagnostic& diagnostic = type_symbol.error();
+                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), member.type_source_location);
+                struct_node->node_kind = ASTNodeKind::Poison;
+                continue;
+            }
+            KPL_ASSERT_NOT_NULLPTR(type_symbol.value());
+            KPL_ASSERT_THAT(type_symbol.value()->type_id != TypeId::invalid());
+            member.type_id = type_symbol.value()->type_id;
+            // Check if valid identifier
+            const auto identifier_type_symbol = resolve_type_identifier_to_type_symbol(member.identifier_id);
+            if (identifier_type_symbol.has_value()) {
+                const std::string message = std::format("Type name '{}' cannot be used as an identifier",
+                    StringPool::get().lookup(member.identifier_id));
+                diagnostic_sink.report(DiagnosticCode::TypeCannotBeUsedAsIdentifier, std::move(message), member.identifier_source_location);
+                struct_node->node_kind = ASTNodeKind::Poison;
+                continue;
+            }
+            // Check if duplicate identifier
+            bool is_duplicate_member = false;
+            for (const StructNodeMember& valid_member : valid_members) {
+                if (member.identifier_id == valid_member.identifier_id) {
+                    const std::string message = std::format("Member with identifier '{}' already exists in struct '{}'",
+                        StringPool::get().lookup(member.identifier_id),
+                        StringPool::get().lookup(struct_node->identifier_id));
+                    diagnostic_sink.report(DiagnosticCode::MemberAlreadyExists, std::move(message), member.identifier_source_location);
+                    struct_node->node_kind = ASTNodeKind::Poison;
+                    is_duplicate_member = true;
+                    break;
+                }
+            }
+            if (is_duplicate_member) {
+                continue;
+            }
+
+            valid_members.push_back(member);
+        }
+        type_table.create_struct_members(struct_node->type_id, valid_members);
+    }
+
+    void NameResolutionPass::create_enum_members(Enum* enum_node) {
+        std::vector<EnumNodeMember> valid_members;
+        for (EnumNodeMember& member : enum_node->members) {
+            KPL_ASSERT_THAT(member.identifier_id != StringId::invalid());
+            // Check if duplicate identifier
+            bool is_duplicate_member = false;
+            for (const EnumNodeMember& valid_member : valid_members) {
+                if (member.identifier_id == valid_member.identifier_id) {
+                    const std::string message = std::format("Value with identifier '{}' already exists in enum '{}'",
+                        StringPool::get().lookup(member.identifier_id),
+                        StringPool::get().lookup(enum_node->identifier_id));
+                    diagnostic_sink.report(DiagnosticCode::MemberAlreadyExists, std::move(message), member.identifier_source_location);
+                    enum_node->node_kind = ASTNodeKind::Poison;
+                    is_duplicate_member = true;
+                    break;
+                }
+            }
+            if (is_duplicate_member) {
+                continue;
+            }
+
+            valid_members.push_back(member);
+        }
+        type_table.create_enum_members(enum_node->type_id, valid_members);
     }
 
     NameResolutionResult NameResolutionPass::resolve_nodes(std::vector<ASTNode*>& nodes) const {
@@ -466,10 +543,11 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(node);
         switch (node->node_kind) {
             case ASTNodeKind::Struct:
+            case ASTNodeKind::Enum:
             case ASTNodeKind::Prototype:
             case ASTNodeKind::ImportStatement:
             case ASTNodeKind::ModuleStatement:
-                KPL_ASSERT_UNREACHABLE("Cannot do name resolution for a node kind '{}' as part of the top level nodes", node->node_kind);
+                KPL_ASSERT_UNREACHABLE("Cannot do name resolution for node kind '{}' as part of the top level nodes", node->node_kind);
 
             // Literals cannot be analysed for symbols
             case ASTNodeKind::BooleanLiteralExpression:
@@ -791,6 +869,7 @@ namespace kepler {
         KPL_ASSERT_THAT(member_path_parts.size() > 1);
         const IdentifierPathPart& first_path_part = member_path_parts[0];
         KPL_ASSERT_THAT(first_path_part.identifier_id != StringId::invalid());
+        // TODO: Resolve enum values
         const auto found_symbols = symbol_table.find_symbol_of_kind(module_id, first_path_part.identifier_id, SymbolKind::Variable);
         if (!found_symbols.has_value()) {
             const Diagnostic& diagnostic = found_symbols.error();

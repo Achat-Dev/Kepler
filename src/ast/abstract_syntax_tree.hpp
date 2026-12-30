@@ -12,7 +12,6 @@
 #include "ast/ast_node.hpp"
 #include "ast/statements/import_statement.hpp"
 #include "ast/statements/module_statement.hpp"
-#include "ast/struct.hpp"
 #include "utils/arena_allocator.hpp"
 #include <vector>
 
@@ -22,7 +21,7 @@ namespace kepler {
         ArenaAllocator allocator;
         ModuleStatement* module_statement;
         std::vector<ImportStatement*> import_statements;
-        std::vector<Struct*> struct_nodes;
+        std::vector<TypeNode*> type_nodes;
         std::vector<ASTNode*> top_level_nodes;
     };
 

@@ -10,7 +10,9 @@
 #pragma once
 
 #include "diagnostics/source_location.hpp"
+#include "type_system/type.hpp"
 #include "utils/assert.h"
+#include "utils/string_pool.hpp"
 #include <format>
 #include <llvm/IR/Function.h>
 #include <string>
@@ -23,6 +25,7 @@ namespace kepler {
         Poison,
         Extern,
         Struct,
+        Enum,
         Function,
         Prototype,
         AssignmentStatement,
@@ -68,6 +71,18 @@ namespace kepler {
             : ASTNode(node_kind, std::move(source_location)), linkage_kind(linkage_kind), linkage_source_location(std::move(linkage_source_location)) {}
     };
 
+    struct TypeNode : ExportableNode {
+        StringId identifier_id;
+        TypeId type_id;
+
+        TypeNode(ASTNodeKind node_kind,
+            StringId identifier_id,
+            LinkageKind linkage_kind,
+            SourceLocation source_location,
+            SourceLocation linkage_source_location)
+            : ExportableNode(node_kind, linkage_kind, std::move(source_location), std::move(linkage_source_location)), identifier_id(identifier_id) {}
+    };
+
     struct NodeBody {
         std::vector<ASTNode*> nodes;
         bool contains_return = false;
@@ -89,6 +104,8 @@ struct std::formatter<kepler::ASTNodeKind> : std::formatter<std::string> {
                 return std::formatter<std::string>::format("Extern", ctx);
             case kepler::ASTNodeKind::Struct:
                 return std::formatter<std::string>::format("Struct", ctx);
+            case kepler::ASTNodeKind::Enum:
+                return std::formatter<std::string>::format("Enum", ctx);
             case kepler::ASTNodeKind::Function:
                 return std::formatter<std::string>::format("Function", ctx);
             case kepler::ASTNodeKind::Prototype:

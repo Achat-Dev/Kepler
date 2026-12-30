@@ -10,6 +10,7 @@
 #include "type_system/type_check_pass.hpp"
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
+#include "ast/enum.hpp"
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
@@ -39,6 +40,7 @@
 #include "utils/assert.h"
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
+#include "llvm/ADT/SmallVector.h"
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -56,6 +58,15 @@ namespace kepler {
 
     void TypeCheckPass::run(std::vector<AbstractSyntaxTree>& asts) {
         KPL_ASSERT_THAT(!asts.empty());
+        // Typecheck types
+        for (const AbstractSyntaxTree& ast : asts) {
+            KPL_ASSERT_NOT_NULLPTR(ast.module_statement);
+            KPL_ASSERT_THAT(ast.module_statement->module_id != ModuleId::invalid());
+            module_id = ast.module_statement->module_id;
+            typecheck_types(ast.type_nodes);
+        }
+
+        // Typecheck top level nodes
         for (const AbstractSyntaxTree& ast : asts) {
             KPL_ASSERT_NOT_NULLPTR(ast.module_statement);
             KPL_ASSERT_THAT(ast.module_statement->module_id != ModuleId::invalid());
@@ -68,6 +79,87 @@ namespace kepler {
     bool TypeCheckPass::is_number_literal_expression(const Expression* expression) const {
         KPL_ASSERT_NOT_NULLPTR(expression);
         return expression->node_kind == ASTNodeKind::IntegerLiteralExpression || expression->node_kind == ASTNodeKind::FloatingPointLiteralExpression;
+    }
+
+    // clang-format off
+    std::expected<void, IntegerBoundCheckResult> TypeCheckPass::does_integer_fit_bitwidth(StringId value_id,
+        IntegerFormatKind format_kind,
+        TypeId target_type_id,
+        bool is_negative) const
+    {
+        // clang-format on
+        KPL_ASSERT_THAT(value_id != StringId::invalid());
+        const TypeId i32_type_id = get_builtin_type_id(TypeKind::I32);
+        if (target_type_id == TypeId::invalid()) {
+            const Type* i32_type = type_table.lookup(i32_type_id);
+            return {};
+        }
+        const Type* target_type = type_table.lookup(target_type_id);
+        KPL_ASSERT_THAT(is_integer_type(target_type));
+        const std::string& literal_string = StringPool::get().lookup(value_id);
+        const uint8_t radix = get_integer_format_radix(format_kind);
+        const uint32_t type_bitwidth = get_number_bitwidth(target_type);
+        // Represents the bits needed for the *absolute* value of the literal
+        const uint32_t needed_bitwidth = llvm::APInt::getBitsNeeded(literal_string, radix);
+        if (needed_bitwidth > type_bitwidth) {
+            const std::string message = std::format("Out of bounds integer literal: '{}{}' is too {}",
+                is_negative ? "-" : "",
+                literal_string,
+                is_negative ? "small" : "big");
+            return std::unexpected(IntegerBoundCheckResult{
+                .diagnostic = {.code = DiagnosticCode::IntegerLiteralOutOfBounds, .message = std::move(message)},
+                .status = is_negative ? IntegerBoundCheckResult::Status::TooSmall : IntegerBoundCheckResult::Status::TooBig,
+                .needed_bitwidth = needed_bitwidth,
+            });
+        }
+
+        if (is_signed_integer_type(target_type) && needed_bitwidth == type_bitwidth) {
+            // If a signed integer needs all bits, it has to be the minimum negative value
+            if (!is_negative) {
+                const std::string message = std::format("Out of bounds integer literal: '{}' is too big", literal_string);
+                return std::unexpected(IntegerBoundCheckResult{
+                    .diagnostic = {.code = DiagnosticCode::IntegerLiteralOutOfBounds, .message = std::move(message)},
+                    .status = IntegerBoundCheckResult::Status::TooBig,
+                    .needed_bitwidth = needed_bitwidth,
+                });
+            }
+
+            const llvm::APInt absolute_llvm_value(type_bitwidth, literal_string, radix);
+            if (absolute_llvm_value != llvm::APInt::getSignMask(type_bitwidth)) {
+                const std::string message = std::format("Out of bounds integer literal: '-{}' is too small", literal_string);
+                return std::unexpected(IntegerBoundCheckResult{
+                    .diagnostic = {.code = DiagnosticCode::IntegerLiteralOutOfBounds, .message = std::move(message)},
+                    .status = IntegerBoundCheckResult::Status::TooSmall,
+                    .needed_bitwidth = needed_bitwidth,
+                });
+            }
+        } else if (is_unsigned_integer_type(target_type) && is_negative) {
+            const std::string message = std::format("Out of bounds integer literal: negative value '-{}' can't be assigned to unsigned type '{}'",
+                literal_string,
+                *target_type);
+            return std::unexpected(IntegerBoundCheckResult{
+                .diagnostic = {.code = DiagnosticCode::IntegerLiteralOutOfBounds, .message = std::move(message)},
+                .status = IntegerBoundCheckResult::Status::NegativeForUnsigned,
+                .needed_bitwidth = needed_bitwidth,
+            });
+        }
+
+        return {};
+    }
+
+    void TypeCheckPass::typecheck_types(const std::vector<TypeNode*>& type_nodes) {
+        for (TypeNode* type_node : type_nodes) {
+            KPL_ASSERT_NOT_NULLPTR(type_node);
+            switch (type_node->node_kind) {
+                case ASTNodeKind::Struct:
+                    break;
+                case ASTNodeKind::Enum:
+                    typecheck_enum(static_cast<Enum*>(type_node));
+                    break;
+                default:
+                    KPL_ASSERT_UNREACHABLE("Cannot typecheck type for node kind '{}'", static_cast<int>(type_node->node_kind));
+            }
+        }
     }
 
     TypeCheckResult TypeCheckPass::typecheck_nodes(const std::vector<ASTNode*>& nodes) {
@@ -86,10 +178,11 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(node);
         switch (node->node_kind) {
             case ASTNodeKind::Struct:
+            case ASTNodeKind::Enum:
             case ASTNodeKind::Prototype:
             case ASTNodeKind::ImportStatement:
             case ASTNodeKind::ModuleStatement:
-                KPL_ASSERT_UNREACHABLE("Cannot typecheck a node kind '{}' as part of the top level nodes", node->node_kind);
+                KPL_ASSERT_UNREACHABLE("Cannot typecheck node kind '{}' as part of the top level nodes", node->node_kind);
 
             case ASTNodeKind::Poison:
                 return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
@@ -142,6 +235,117 @@ namespace kepler {
         // Typecheck the body without poisoning the function so that the unpoisoned part of the body can still be accessed by later passes
         typecheck_nodes(function->body.nodes);
         current_function_return_type_id = TypeId::invalid();
+    }
+
+    void TypeCheckPass::typecheck_enum(Enum* enum_node) {
+        KPL_ASSERT_NOT_NULLPTR(enum_node);
+        KPL_ASSERT_THAT(enum_node->underlying_type_id != TypeId::invalid());
+        KPL_ASSERT_THAT(enum_node->node_kind != ASTNodeKind::Poison);
+        const Type* underlying_type = type_table.lookup(enum_node->underlying_type_id);
+        if (!is_integer_type(underlying_type)) {
+            const std::string message = std::format("Enums must have an integer type as their underlying type, which '{}' isn't", *underlying_type);
+            diagnostic_sink.report(DiagnosticCode::InvalidEnumType, std::move(message), enum_node->underlying_type_source_location);
+            enum_node->node_kind = ASTNodeKind::Poison;
+            return;
+        }
+
+        const bool is_underlying_type_signed = is_signed_integer_type(underlying_type);
+        // APInt automatically wraps, so we need +1 bit to check if it doesn't fit after the increment
+        uint32_t needed_type_bitwidth = get_number_bitwidth(underlying_type) + 1;
+        llvm::APInt last_llvm_int(needed_type_bitwidth, 0);
+        EnumType* enum_type = static_cast<EnumType*>(type_table.lookup(enum_node->type_id));
+        for (const EnumNodeMember& member : enum_node->members) {
+            StringId value_id;
+            IntegerFormatKind format_kind = IntegerFormatKind::Decimal;
+            // TODO: Actually determine this
+            bool is_negative = false;
+
+            // Collect the data needed bounds checking
+            const bool is_implicit_value = member.literal_expression == nullptr;
+            if (is_implicit_value) {
+                format_kind = IntegerFormatKind::Decimal;
+                // Increment the last llvm int and convert it to a string
+                last_llvm_int += 1;
+                llvm::SmallVector<char> llvm_value_string;
+                last_llvm_int.toString(llvm_value_string, get_integer_format_radix(format_kind), is_underlying_type_signed);
+                value_id = StringPool::get().store(std::string(llvm_value_string.begin(), llvm_value_string.end()));
+            } else {
+                KPL_ASSERT_THAT(member.literal_expression->target_type_id == TypeId::invalid());
+                value_id = member.literal_expression->value_id;
+                format_kind = member.literal_expression->format_kind;
+            }
+
+            // Bound check the enum value
+            auto bounds_check_result = does_integer_fit_bitwidth(value_id, format_kind, enum_node->underlying_type_id, is_negative);
+            if (!bounds_check_result.has_value()) {
+                IntegerBoundCheckResult& result = bounds_check_result.error();
+                if (result.status != IntegerBoundCheckResult::Status::NegativeForUnsigned) {
+                    result.diagnostic.message += std::format(" for underlying enum type '{}'", *underlying_type);
+                }
+                diagnostic_sink.report(result.diagnostic.code,
+                    std::move(result.diagnostic.message),
+                    is_implicit_value ? member.identifier_source_location : member.literal_expression->source_location);
+                enum_node->node_kind = ASTNodeKind::Poison;
+                // Again, +1 because incrementing the APInt wraps automatically
+                needed_type_bitwidth = result.needed_bitwidth + 1;
+            }
+
+            // Create an llvm APInt with the last value so implicit values can just increment this
+            last_llvm_int = llvm::APInt(needed_type_bitwidth, StringPool::get().lookup(value_id), get_integer_format_radix(format_kind));
+
+            /*llvm::SmallVector<char> llvm_value_string;
+            last_llvm_int.toString(llvm_value_string, 10, is_underlying_type_signed);
+            std::println("{}: {}", StringPool::get().lookup(member.identifier_id), llvm_value_string);*/
+            if (bounds_check_result.has_value()) {
+                // Convert the value to a decimal string and store it in the type
+                llvm::SmallVector<char> llvm_value_string;
+                last_llvm_int.toString(llvm_value_string, get_integer_format_radix(IntegerFormatKind::Decimal), is_underlying_type_signed);
+                const std::string value_string(llvm_value_string.begin(), llvm_value_string.end());
+                KPL_ASSERT_THAT(enum_type->members.contains(member.identifier_id));
+                enum_type->members[member.identifier_id].value_id = StringPool::get().store(value_string);
+            }
+            /*if (member.literal_expression == nullptr) {
+                last_llvm_int += 1;
+                bool value_fits_underlying_type = true;
+                if (is_underlying_type_signed) {
+                    value_fits_underlying_type = last_llvm_int.isSignedIntN(underlying_type_bitwidth);
+                } else {
+                    value_fits_underlying_type = last_llvm_int.isIntN(underlying_type_bitwidth);
+                }
+                if (!value_fits_underlying_type) {
+                    llvm::SmallVector<char> llvm_value_string;
+                    last_llvm_int.toString(llvm_value_string, get_integer_format_radix(IntegerFormatKind::Decimal), is_underlying_type_signed);
+                    const std::string message = std::format("Out of bounds integer literal: '{}{}' is too {} for underlying enum type '{}'",
+                        false ? "-" : "",
+                        std::string(llvm_value_string.begin(), llvm_value_string.end()),
+                        false ? "small" : "big",
+                        *underlying_type);
+                    diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), member.identifier_source_location);
+                    enum_node->node_kind = ASTNodeKind::Poison;
+                }
+            } else {
+                KPL_ASSERT_THAT(member.literal_expression->target_type_id == TypeId::invalid());
+                const TypeCheckResult typecheck_result = typecheck_integer_literal_expression(member.literal_expression, enum_node->underlying_type_id, false);
+                KPL_ASSERT_THAT(typecheck_result.status != TypeCheckResult::Status::PoisonedWithoutDiagnostic);
+                if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithDiagnostic) {
+                    enum_node->node_kind = ASTNodeKind::Poison;
+                }
+                last_radix = get_integer_format_radix(member.literal_expression->format_kind);
+                const std::string& literal_string = StringPool::get().lookup(member.literal_expression->value_id);
+                last_llvm_int = llvm::APInt(needed_type_bitwidth, literal_string, last_radix);
+            }
+
+            llvm::SmallVector<char> llvm_value_string;
+            last_llvm_int.toString(llvm_value_string, last_radix, is_underlying_type_signed);
+            std::println("{}: {}", StringPool::get().lookup(member.identifier_id), llvm_value_string);
+            if (enum_node->node_kind != ASTNodeKind::Poison) {
+                llvm::SmallVector<char> llvm_value_string;
+                last_llvm_int.toString(llvm_value_string, get_integer_format_radix(IntegerFormatKind::Decimal), is_underlying_type_signed);
+                const std::string value_string(llvm_value_string.begin(), llvm_value_string.end());
+                KPL_ASSERT_THAT(enum_type->members.contains(member.identifier_id));
+                enum_type->members[member.identifier_id].value_id = StringPool::get().store(value_string);
+            }*/
+        }
     }
 
     TypeCheckResult TypeCheckPass::typecheck_assignment_statement(AssignmentStatement* statement) {
@@ -385,6 +589,7 @@ namespace kepler {
             return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = i32_type_id};
         }
         const Type* requested_type = type_table.lookup(requested_type_id);
+        // TODO: Use integer_fits_bitwidth for the integer check
         if (is_integer_type(requested_type)) {
             const std::string& literal_string = StringPool::get().lookup(expression->value_id);
             const uint8_t radix = get_integer_format_radix(expression->format_kind);

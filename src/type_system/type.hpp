@@ -18,6 +18,7 @@
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Type.h>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace kepler {
@@ -37,6 +38,7 @@ namespace kepler {
         F32,
         F64,
         Struct,
+        Enum,
     };
 
     struct TypeId {
@@ -64,6 +66,15 @@ namespace kepler {
 
         const StructTypeMember* find_member(StringId identifier_id) const;
         uint32_t get_member_index(StringId identifier_id) const;
+    };
+
+    struct EnumTypeMember {
+        StringId value_id;
+    };
+
+    struct EnumType : Type {
+        TypeId underlying_type_id;
+        std::unordered_map<StringId, EnumTypeMember> members;
     };
 
     struct SymbolTable;

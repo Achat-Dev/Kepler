@@ -73,6 +73,7 @@ namespace kepler {
             case DiagnosticCode::TypeMismatch:
             case DiagnosticCode::TypeCannotBeUsedAsIdentifier:
             case DiagnosticCode::InvalidVariableType:
+            case DiagnosticCode::InvalidEnumType:
             case DiagnosticCode::MismatchingCastReturnType:
             // Return checking
             case DiagnosticCode::MissingReturn:

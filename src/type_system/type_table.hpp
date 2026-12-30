@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "ast/enum.hpp"
 #include "ast/struct.hpp"
 #include "semantic_analysis/symbol_id.hpp"
 #include "type_system/type.hpp"
@@ -21,9 +22,11 @@ namespace kepler {
     class TypeTable {
     public:
         TypeTable() : allocator(kibibyte_size * 16, "types") {}
-        TypeId create_type(StringId identifier_id, TypeKind type_kind, SymbolId symbol_id);
+        TypeId create_builtin_type(StringId identifier_id, TypeKind type_kind, SymbolId symbol_id);
         TypeId create_struct(StringId identifier_id, SymbolId symbol_id);
+        TypeId create_enum(StringId identifier_id, SymbolId symbol_id, TypeId underlying_type_id);
         void create_struct_members(TypeId struct_type_id, const std::vector<StructNodeMember>& members);
+        void create_enum_members(TypeId struct_type_id, const std::vector<EnumNodeMember>& members);
         Type* lookup(TypeId type_id);
 
     private:

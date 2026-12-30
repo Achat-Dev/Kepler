@@ -82,6 +82,8 @@ namespace kepler {
                 return StringPool::get().store("f64");
             case TypeKind::Struct:
                 return StringPool::get().store("struct");
+            case TypeKind::Enum:
+                return StringPool::get().store("enum");
         }
         KPL_ASSERT_UNREACHABLE("Missing type name id implementation for type kind '{}'", static_cast<int>(type_kind));
     }
@@ -234,9 +236,9 @@ namespace kepler {
             const ModuleId global_module_id = symbol_table.get_global_module()->id;
             const StringId identifier_id = get_type_kind_identifier_id(type_kind);
             // We need to use export for builtin types so that they are visible everywhere
-            const auto symbol_id = symbol_table.create_struct(global_module_id, identifier_id, LinkageKind::Export, true);
+            const auto symbol_id = symbol_table.create_type(global_module_id, identifier_id, LinkageKind::Export, true);
             KPL_ASSERT_THAT(symbol_id.has_value());
-            const TypeId type_id = type_table.create_type(identifier_id, type_kind, symbol_id.value());
+            const TypeId type_id = type_table.create_builtin_type(identifier_id, type_kind, symbol_id.value());
             symbol_table.lookup(symbol_id.value())->type_id = type_id;
             builtin_type_ids.emplace(type_kind, type_id);
             builtin_type_symbol_ids.emplace(type_kind, symbol_id.value());
@@ -276,6 +278,8 @@ namespace kepler {
 
         is_initialized = true;
     }
+
+    // TODO: Create casts from enum to integer types
 
     SymbolId get_builtin_type_symbol_id(TypeKind type_kind) {
         KPL_ASSERT_THAT(is_initialized);
@@ -322,7 +326,8 @@ namespace kepler {
             case TypeKind::F64:
                 return llvm::Type::getDoubleTy(context);
             case TypeKind::Struct:
-                KPL_ASSERT_UNREACHABLE("Cannot map type kind '{}' to llvm type", TypeKind::Struct);
+            case TypeKind::Enum:
+                KPL_ASSERT_UNREACHABLE("Cannot map type kind '{}' to llvm type", type_kind);
         }
         KPL_ASSERT_UNREACHABLE("Missing llvm type mapping for type kind '{}'", static_cast<int>(type_kind));
     }
@@ -345,6 +350,7 @@ namespace kepler {
             case TypeKind::F64:
                 return true;
             case TypeKind::Struct:
+            case TypeKind::Enum:
                 return false;
         }
         KPL_ASSERT_UNREACHABLE("Missing type name id implementation for type kind '{}'", static_cast<int>(type->type_kind));

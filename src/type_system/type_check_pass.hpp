@@ -12,6 +12,7 @@
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
 #include "ast/ast_pass.hpp"
+#include "ast/enum.hpp"
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
@@ -31,11 +32,13 @@
 #include "ast/statements/variable_definition_statement.hpp"
 #include "diagnostics/diagnostic.hpp"
 #include "diagnostics/diagnostic_sink.hpp"
+#include "lexer/integer_format_kind.hpp"
 #include "semantic_analysis/module.hpp"
 #include "semantic_analysis/symbol_id.hpp"
 #include "semantic_analysis/symbol_table.hpp"
 #include "type_system/type.hpp"
 #include "type_system/type_table.hpp"
+#include "utils/string_pool.hpp"
 #include <cstdint>
 #include <expected>
 #include <unordered_map>
@@ -73,6 +76,18 @@ namespace kepler {
         std::unordered_map<uint32_t, TypeId> literal_type_ids_to_update;
     };
 
+    struct IntegerBoundCheckResult {
+        enum class Status {
+            TooBig,
+            TooSmall,
+            NegativeForUnsigned,
+        };
+
+        Diagnostic diagnostic;
+        Status status;
+        uint32_t needed_bitwidth;
+    };
+
     class TypeCheckPass : ASTPass<void> {
     public:
         TypeCheckPass(DiagnosticSink& diagnostic_sink, SymbolTable& symbol_table, TypeTable& type_table)
@@ -87,7 +102,13 @@ namespace kepler {
         TypeId current_function_return_type_id;
 
         bool is_number_literal_expression(const Expression* expression) const;
+        std::expected<void, IntegerBoundCheckResult> does_integer_fit_bitwidth(StringId value_id,
+            IntegerFormatKind format_kind,
+            TypeId target_type_id,
+            bool is_negative) const;
 
+        void typecheck_types(const std::vector<TypeNode*>& type_nodes);
+        void typecheck_enum(Enum* enum_node);
         TypeCheckResult typecheck_nodes(const std::vector<ASTNode*>& nodes);
         TypeCheckResult typecheck_node(ASTNode* node, TypeId requested_type_id);
         void typecheck_function(Function* function);

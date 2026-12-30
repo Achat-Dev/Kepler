@@ -97,10 +97,12 @@ namespace kepler {
         bool is_main_method(const Prototype* prototype) const;
         llvm::Type* get_llvm_type(TypeId type_id);
 
-        void forward_declare_structs(const std::vector<Struct*>& struct_nodes);
+        void forward_declare_types(const std::vector<TypeNode*>& type_nodes);
+        void forward_declare_struct(const Struct* struct_node);
         void forward_declare_prototypes(const std::vector<ASTNode*>& nodes);
         void forward_declare_prototype(const Prototype* prototype, LinkageKind linkage_kind, bool is_extern);
-        void codegen_struct_bodies(const std::vector<Struct*>& struct_nodes);
+        void codegen_type_bodies(const std::vector<TypeNode*>& type_nodes);
+        void codegen_struct_body(const Struct* struct_node);
         void codegen_nodes(const std::vector<ASTNode*>& nodes);
         CodegenResult codegen_node(const ASTNode* node);
         void codegen_function(const Function* function);

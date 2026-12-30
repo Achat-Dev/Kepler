@@ -11,6 +11,7 @@
 
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
+#include "ast/enum.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
 #include "ast/expressions/object_initializer_expression.hpp"
@@ -80,6 +81,7 @@ namespace kepler {
         Extern* parse_extern(LinkageKind linkage_kind, SourceLocation linkage_source_location);
         Prototype* parse_prototype();
         Struct* parse_struct(LinkageKind linkage_kind, SourceLocation linkage_source_location);
+        Enum* parse_enum(LinkageKind linkage_kind, SourceLocation linkage_source_location);
         ExportableNode* parse_top_level_identifier(LinkageKind linkage_kind, const SourceLocation& linkage_source_location);
         Function* parse_function(LinkageKind linkage_kind, SourceLocation linkage_source_location);
 
