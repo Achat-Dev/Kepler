@@ -132,7 +132,7 @@ namespace kepler {
             // Ensure that operator is overridable
             if (!is_overridable_operator(operator_kind)) {
                 const std::string message = std::format("Operator '{}' is not overridable", operator_kind);
-                diagnostic_sink.report(DiagnosticCode::OperatorIsNotOverridable, std::move(message), prototype->identifier_source_location);
+                diagnostic_sink.report(DiagnosticCode::OperatorIsNotOverridable, std::move(message), prototype->source_location);
                 return {.poisoned = false};
             }
 

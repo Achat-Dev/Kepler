@@ -8,6 +8,7 @@
  */
 
 #include "ast/ast_node.hpp"
+#include "diagnostics/source_location.hpp"
 #include "utils/assert.h"
 #include <llvm/IR/Function.h>
 
@@ -31,6 +32,16 @@ namespace kepler {
 
     bool is_export_linkage_kind(LinkageKind linkage_kind) {
         return linkage_kind == LinkageKind::Export || linkage_kind == LinkageKind::ExportExtern;
+    }
+
+    SourceLocation get_full_type_source_location(const TypeIdentifier& type_identifier) {
+        SourceLocation result = type_identifier.source_location;
+        if (type_identifier.module_path.has_value()) {
+            const uint32_t end_position = result.position + result.size;
+            result.position = type_identifier.module_path->identifier_parts.front().source_location.position;
+            result.size = end_position - result.position;
+        }
+        return result;
     }
 
 }

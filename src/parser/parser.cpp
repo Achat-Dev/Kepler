@@ -273,6 +273,25 @@ namespace kepler {
         };
     }
 
+    std::expected<TypeIdentifier, Diagnostic> Parser::parse_type_identifier() {
+        KPL_ASSERT_NOT_NULLPTR(current_token);
+        KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
+        TypeIdentifier type_identifier{.module_path = std::nullopt};
+        if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
+            const auto type_module_path = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
+            if (!type_module_path.has_value()) {
+                return std::unexpected(type_module_path.error());
+            }
+            type_identifier.module_path = std::move(type_module_path.value());
+        }
+        KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
+        KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
+        type_identifier.identifier_id = std::get<StringId>(current_token->data);
+        type_identifier.source_location = current_token->source_location;
+        next_token(true); // eat type identifier
+        return type_identifier;
+    }
+
     IdentifierPath Parser::identifier_id_to_path(StringId identifier_id, SourceLocation source_location) const {
         KPL_ASSERT_THAT(identifier_id != StringId::invalid());
         return {

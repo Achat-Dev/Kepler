@@ -211,10 +211,11 @@ namespace kepler {
         KPL_ASSERT_THAT(prototype->node_kind != ASTNodeKind::Poison);
 
         // Check if valid return type
-        const auto return_type_symbol = resolve_type_identifier_to_type_symbol(prototype->return_type_identifier_id);
+        const auto return_type_symbol = resolve_type_identifier_to_type_symbol(prototype->return_type_identifier.identifier_id,
+            prototype->return_type_identifier.module_path);
         if (!return_type_symbol.has_value()) {
             const Diagnostic& diagnostic = return_type_symbol.error();
-            diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), prototype->source_location);
+            diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), get_full_type_source_location(prototype->return_type_identifier));
             prototype->node_kind = ASTNodeKind::Poison;
             return {.poisoned = true};
         } else {
@@ -235,7 +236,7 @@ namespace kepler {
                     if (identifier_type_symbol.has_value()) {
                         const std::string message = std::format("Type name '{}' cannot be used as an identifier",
                             StringPool::get().lookup(prototype_identifier));
-                        diagnostic_sink.report(DiagnosticCode::TypeCannotBeUsedAsIdentifier, std::move(message), prototype->identifier_source_location);
+                        diagnostic_sink.report(DiagnosticCode::TypeCannotBeUsedAsIdentifier, std::move(message), prototype->source_location);
                         return StringId::invalid();
                     }
                     return prototype_identifier;
@@ -282,7 +283,7 @@ namespace kepler {
                 parameter_data.type_identifier.module_path);
             if (!parameter_type_symbol.has_value()) {
                 const Diagnostic& diagnostic = parameter_type_symbol.error();
-                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), parameter_data.type_identifier.source_location);
+                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), get_full_type_source_location(parameter_data.type_identifier));
                 prototype->node_kind = ASTNodeKind::Poison;
                 return {.poisoned = true};
             }
@@ -329,7 +330,7 @@ namespace kepler {
             if (diagnostic.code == DiagnosticCode::MismatchingLinkageKind) {
                 diagnostic_sink.report(diagnostic.code, diagnostic.message, linkage_source_location);
             } else {
-                diagnostic_sink.report(diagnostic.code, diagnostic.message, prototype->identifier_source_location);
+                diagnostic_sink.report(diagnostic.code, diagnostic.message, prototype->source_location);
             }
             prototype->node_kind = ASTNodeKind::Poison;
             return {.poisoned = true};
@@ -359,7 +360,9 @@ namespace kepler {
             const std::string message = std::format("Type mismatch: A cast must return the type it's defined for (expected '{}', got '{}')",
                 *type_table.lookup(object_type_id),
                 *type_table.lookup(prototype->return_type_id));
-            diagnostic_sink.report(DiagnosticCode::MismatchingCastReturnType, std::move(message), prototype->source_location);
+            diagnostic_sink.report(DiagnosticCode::MismatchingCastReturnType,
+                std::move(message),
+                prototype->return_type_identifier.source_location);
             prototype->node_kind = ASTNodeKind::Poison;
             return {.poisoned = true};
         }
@@ -406,7 +409,7 @@ namespace kepler {
                     *type_table.lookup(expected_signature.return_type_id),
                     *type_table.lookup(actual_signature.return_type_id));
             }
-            diagnostic_sink.report(DiagnosticCode::TypeMismatch, std::move(message), prototype->source_location);
+            diagnostic_sink.report(DiagnosticCode::TypeMismatch, std::move(message), prototype->return_type_identifier.source_location);
             prototype->node_kind = ASTNodeKind::Poison;
             return;
         }
@@ -427,7 +430,7 @@ namespace kepler {
                 source_location.size = 1;
             } else {
                 // More parameters than expected, highlight them
-                source_location.position = prototype->parameter_data[expected_signature.parameter_count].type_identifier.source_location.position;
+                source_location.position = get_full_type_source_location(prototype->parameter_data[expected_signature.parameter_count].type_identifier).position;
                 const SourceLocation& last_parameter_location = prototype->parameter_data.back().identifier_source_location;
                 const size_t last_parameter_end_position = last_parameter_location.position + last_parameter_location.size;
                 source_location.size = last_parameter_end_position - source_location.position;
@@ -465,7 +468,7 @@ namespace kepler {
             const auto type_symbol = resolve_type_identifier_to_type_symbol(member.type_identifier.identifier_id, member.type_identifier.module_path);
             if (!type_symbol.has_value()) {
                 const Diagnostic& diagnostic = type_symbol.error();
-                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), member.type_identifier.source_location);
+                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), get_full_type_source_location(member.type_identifier));
                 struct_node->node_kind = ASTNodeKind::Poison;
                 continue;
             }
@@ -758,7 +761,7 @@ namespace kepler {
         const auto type_symbol = resolve_type_identifier_to_type_symbol(statement->type_identifier.identifier_id, statement->type_identifier.module_path);
         if (!type_symbol.has_value()) {
             const Diagnostic& diagnostic = type_symbol.error();
-            diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), statement->source_location);
+            diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), get_full_type_source_location(statement->type_identifier));
             statement->node_kind = ASTNodeKind::Poison;
             return {.poisoned = true};
         }

@@ -56,7 +56,7 @@ namespace kepler {
         }
 
         const Type* void_type = type_table.lookup(get_builtin_type_id(TypeKind::Void));
-        if (function->prototype->return_type_identifier_id == void_type->identifier_id) {
+        if (function->prototype->return_type_identifier.identifier_id == void_type->identifier_id) {
             return;
         }
 

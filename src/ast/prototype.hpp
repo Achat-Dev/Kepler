@@ -34,25 +34,22 @@ namespace kepler {
     using PrototypeIdentifier = std::variant<StringId, MemberFunctionIdentifier>;
 
     struct Prototype : ASTNode {
+        TypeIdentifier return_type_identifier;
         PrototypeIdentifier identifier;
-        StringId return_type_identifier_id;
         TypeId return_type_id;
         SymbolId symbol_id;
         std::vector<ParameterData> parameter_data;
         bool is_variadic;
-        SourceLocation identifier_source_location;
         SourceLocation variadic_source_location;
 
-        Prototype(StringId return_type_identifier_id,
+        Prototype(TypeIdentifier return_type_identifier,
             PrototypeIdentifier identifier,
             std::vector<ParameterData> parameter_data,
             bool is_variadic,
-            SourceLocation type_source_location,
             SourceLocation identifier_source_location,
             SourceLocation variadic_source_location)
-            : ASTNode(ASTNodeKind::Prototype, std::move(type_source_location)),
-              identifier_source_location(std::move(identifier_source_location)),
-              return_type_identifier_id(return_type_identifier_id),
+            : ASTNode(ASTNodeKind::Prototype, std::move(identifier_source_location)),
+              return_type_identifier(std::move(return_type_identifier)),
               identifier(std::move(identifier)),
               parameter_data(std::move(parameter_data)),
               is_variadic(is_variadic),

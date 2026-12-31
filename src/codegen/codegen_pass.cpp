@@ -318,7 +318,7 @@ namespace kepler {
             if (main_method_found) {
                 diagnostic_sink.report(DiagnosticCode::MultipleMainMethods,
                     "'main' method is already defined and can only be defined once",
-                    prototype->identifier_source_location);
+                    prototype->source_location);
             }
             linkage_kind = LinkageKind::Extern;
             main_method_found = true;

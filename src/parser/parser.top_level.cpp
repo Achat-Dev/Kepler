@@ -125,29 +125,35 @@ namespace kepler {
             return nullptr;
         }
 
-        Prototype* prototype = parse_prototype();
+        const auto type_identifier = parse_type_identifier();
+        if (!type_identifier.has_value()) {
+            const Diagnostic& diagnostic = type_identifier.error();
+            diagnostic_sink.report(diagnostic.code, diagnostic.message + " in return type of extern prototype", current_token->source_location);
+            recover(SynchronizationSet<TokenKind::Newline>{}, SynchronizationSet<TokenKind::Newline>{});
+            return nullptr;
+        }
+
+        if (current_token->token_kind != TokenKind::Identifier) {
+            diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected identifier after return type of extern prototype",
+                current_token->source_location);
+            recover(SynchronizationSet<TokenKind::Newline>{}, SynchronizationSet<TokenKind::Newline>{});
+            return nullptr;
+        }
+
+        Prototype* prototype = parse_prototype(std::move(type_identifier.value()));
         if (!prototype) {
             return nullptr;
         }
         return allocator->allocate<Extern>(prototype, linkage_kind, extern_source_location, std::move(linkage_source_location));
     }
 
-    Prototype* Parser::parse_prototype() {
+    Prototype* Parser::parse_prototype(TypeIdentifier return_type_identifier) {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);
         KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier,
             "Required token: '{}', received: '{}'",
             TokenKind::Identifier,
             current_token->token_kind);
-        KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
-        const StringId return_type_identifier_id = std::get<StringId>(current_token->data);
-        const SourceLocation& type_source_location = current_token->source_location;
-        next_token(true); // eat type identifier
-        if (current_token->token_kind != TokenKind::Identifier) {
-            diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected identifier after return type of prototype", current_token->source_location);
-            recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
-            return nullptr;
-        }
         KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
         PrototypeIdentifier prototype_identifier = std::get<StringId>(current_token->data);
         SourceLocation identifier_source_location = current_token->source_location;
@@ -199,10 +205,11 @@ namespace kepler {
         std::vector<ParameterData> parameter_data;
         bool is_variadic = false;
         while (current_token->token_kind == TokenKind::Identifier) {
-            const auto type_identifier = parse_type_identifier(" in parameter type path",
-                SynchronizationSet<TokenKind::Newline, TokenKind::End>{},
-                SynchronizationSet<TokenKind::Newline>{});
+            const auto type_identifier = parse_type_identifier();
             if (!type_identifier.has_value()) {
+                const Diagnostic& diagnostic = type_identifier.error();
+                diagnostic_sink.report(diagnostic.code, diagnostic.message + " in parameter type path", current_token->source_location);
+                recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
                 continue;
             }
 
@@ -253,11 +260,10 @@ namespace kepler {
         }
         next_token(true); // eat ')'
 
-        return allocator->allocate<Prototype>(return_type_identifier_id,
+        return allocator->allocate<Prototype>(std::move(return_type_identifier),
             std::move(prototype_identifier),
             std::move(parameter_data),
             is_variadic,
-            type_source_location,
             std::move(identifier_source_location),
             std::move(variadic_source_location));
     }
@@ -293,8 +299,11 @@ namespace kepler {
                 continue;
             }
 
-            const auto type_identifier = parse_type_identifier(" in member type path", SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
+            const auto type_identifier = parse_type_identifier();
             if (!type_identifier.has_value()) {
+                const Diagnostic& diagnostic = type_identifier.error();
+                diagnostic_sink.report(diagnostic.code, diagnostic.message + " in member type path", current_token->source_location);
+                recover(SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
                 continue;
             }
 
@@ -411,10 +420,13 @@ namespace kepler {
             "Required token: '{}', received: '{}'",
             TokenKind::Identifier,
             current_token->token_kind);
-        KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
-        const StringId type_identifier_id = std::get<StringId>(current_token->data);
-        const SourceLocation& type_source_location = current_token->source_location;
-        next_token(true); // eat type identifier
+        const auto type_identifier = parse_type_identifier();
+        if (!type_identifier.has_value()) {
+            const Diagnostic& diagnostic = type_identifier.error();
+            diagnostic_sink.report(diagnostic.code, diagnostic.message + " in top level type", current_token->source_location);
+            recover(SynchronizationSet<TokenKind::Newline>{}, SynchronizationSet<TokenKind::Newline>{});
+            return nullptr;
+        }
         if (current_token->token_kind != TokenKind::Identifier) {
             diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected identifier after type on top level", current_token->source_location);
             recover(SynchronizationSet<TokenKind::Newline>{}, SynchronizationSet<TokenKind::Newline>{});
@@ -422,15 +434,15 @@ namespace kepler {
         }
 
         next_token(true); // eat identifier
-        // Variable definition
         if (current_token->token_kind == TokenKind::Assignment) {
-            diagnostic_sink.report(DiagnosticCode::Unsupported, "Global variables are not supported yet", type_source_location);
+            // Variable definition
+            diagnostic_sink.report(DiagnosticCode::Unsupported, "Global variables are not supported yet", current_token->source_location);
             recover(SynchronizationSet<TokenKind::Newline>{}, SynchronizationSet<TokenKind::Newline>{});
             return nullptr;
         } else if (current_token->token_kind == TokenKind::Dot || current_token->token_kind == TokenKind::BracketOpen) {
+            // Function definition
             previous_token(true); // Go back to identifier
-            previous_token(true); // Go back to type
-            return parse_function(linkage_kind, linkage_source_location);
+            return parse_function(std::move(type_identifier.value()), linkage_kind, linkage_source_location);
         }
 
         diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected '(' after identifier on top level", current_token->source_location);
@@ -438,17 +450,15 @@ namespace kepler {
         return nullptr;
     }
 
-    Function* Parser::parse_function(LinkageKind linkage_kind, SourceLocation linkage_source_location) {
+    Function* Parser::parse_function(TypeIdentifier return_type_identifier, LinkageKind linkage_kind, SourceLocation linkage_source_location) {
         KPL_ASSERT_NOT_NULLPTR(allocator);
         KPL_ASSERT_NOT_NULLPTR(current_token);
         KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier,
             "Required token: '{}', received: '{}'",
             TokenKind::Identifier,
             current_token->token_kind);
-        next_token(true); // eat type identifier
         const Token* identifier_token = current_token;
-        previous_token(true); // Go back to type for parsing prototype
-        Prototype* prototype = parse_prototype();
+        Prototype* prototype = parse_prototype(std::move(return_type_identifier));
         if (current_token->token_kind == TokenKind::End) {
             next_token(true); // eat 'end'
             if (prototype == nullptr) {

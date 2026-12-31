@@ -93,12 +93,15 @@ namespace kepler {
     struct TypeIdentifier {
         std::optional<IdentifierPath> module_path;
         StringId identifier_id;
+        // This is the source location of only the identifier without the module path
+        // The full source location can be constructed on the fly
         SourceLocation source_location;
     };
 
     llvm::Function::LinkageTypes get_llvm_linkage_kind(LinkageKind linkage_kind);
     bool is_extern_linkage_kind(LinkageKind linkage_kind);
     bool is_export_linkage_kind(LinkageKind linkage_kind);
+    SourceLocation get_full_type_source_location(const TypeIdentifier& type_identifier);
 
 }
 

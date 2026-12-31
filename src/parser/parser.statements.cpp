@@ -27,7 +27,6 @@
 #include "utils/assert.h"
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
-#include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
@@ -517,22 +516,16 @@ namespace kepler {
         if (!assignment_statement) {
             return nullptr; // parse_assignment already recovered, so no need to recover here
         }
-        SourceLocation source_location = type_token->source_location;
-        if (type_module_path.has_value()) {
-            const uint32_t end_position = source_location.position + source_location.size;
-            source_location.position = type_module_path->source_location.position;
-            source_location.size = end_position - source_location.position;
-        }
         KPL_ASSERT_THAT(std::holds_alternative<StringId>(type_token->data));
         const TypeIdentifier type_identifier{
             .module_path = std::move(type_module_path),
             .identifier_id = std::get<StringId>(type_token->data),
-            .source_location = source_location,
+            .source_location = type_token->source_location,
         };
         return allocator->allocate<VariableDefinitionStatement>(std::move(type_identifier),
             identifier_id,
             assignment_statement,
-            std::move(source_location));
+            type_token->source_location);
     }
 
 }

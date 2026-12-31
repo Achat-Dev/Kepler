@@ -36,7 +36,6 @@
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <cstddef>
-#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -73,6 +72,7 @@ namespace kepler {
         TokenKind peek_next_token_kind(size_t lookahead, bool skip_newline) const;
         void jump_to_token(size_t index);
         std::expected<IdentifierPath, Diagnostic> parse_identifier_path(TokenKind delimiter_token, IdentifierPathParseKind path_parse_kind);
+        std::expected<TypeIdentifier, Diagnostic> parse_type_identifier();
         IdentifierPath identifier_id_to_path(StringId identifier_id, SourceLocation source_location) const;
 
         // Top level
@@ -80,11 +80,11 @@ namespace kepler {
         ImportStatement* parse_import();
         ExportableNode* parse_export();
         Extern* parse_extern(LinkageKind linkage_kind, SourceLocation linkage_source_location);
-        Prototype* parse_prototype();
+        Prototype* parse_prototype(TypeIdentifier return_type_identifier);
         Struct* parse_struct(LinkageKind linkage_kind, SourceLocation linkage_source_location);
         Enum* parse_enum(LinkageKind linkage_kind, SourceLocation linkage_source_location);
         ExportableNode* parse_top_level_identifier(LinkageKind linkage_kind, const SourceLocation& linkage_source_location);
-        Function* parse_function(LinkageKind linkage_kind, SourceLocation linkage_source_location);
+        Function* parse_function(TypeIdentifier return_type_identifier, LinkageKind linkage_kind, SourceLocation linkage_source_location);
 
         // Main body nodes
         ASTNode* parse_statement();
@@ -132,41 +132,6 @@ namespace kepler {
         template <TokenKind... T>
         bool synchronisation_tokens_contains(TokenKind token_kind) {
             return ((token_kind == T) || ...);
-        }
-
-        template <TokenKind... Sync, TokenKind... Consume>
-        // clang-format off
-        std::optional<TypeIdentifier> parse_type_identifier(const std::string& module_path_message_postfix,
-            SynchronizationSet<Sync...> synchronisation_tokens,
-            SynchronizationSet<Consume...> consume_tokens)
-        {
-            // clang-format on
-            KPL_ASSERT_NOT_NULLPTR(current_token);
-            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
-
-            // Parse type module path
-            TypeIdentifier type_identifier{.module_path = std::nullopt};
-            if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
-                const auto type_module_path = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
-                if (!type_module_path.has_value()) {
-                    const Diagnostic& diagnostic = type_module_path.error();
-                    diagnostic_sink.report(diagnostic.code, diagnostic.message + module_path_message_postfix, current_token->source_location);
-                    recover(synchronisation_tokens, consume_tokens);
-                    return std::nullopt;
-                }
-                type_identifier.module_path = std::move(type_module_path.value());
-            }
-            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
-            KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
-            type_identifier.identifier_id = std::get<StringId>(current_token->data);
-            type_identifier.source_location = current_token->source_location;
-            if (type_identifier.module_path.has_value()) {
-                const uint32_t end_position = type_identifier.source_location.position + type_identifier.source_location.size;
-                type_identifier.source_location.position = type_identifier.module_path->identifier_parts.front().source_location.position;
-                type_identifier.source_location.size = end_position - type_identifier.source_location.position;
-            }
-            next_token(true); // eat type identifier
-            return type_identifier;
         }
 
         template <TokenKind... T>
