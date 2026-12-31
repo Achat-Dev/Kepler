@@ -12,9 +12,11 @@
 #include "diagnostics/source_location.hpp"
 #include "type_system/type.hpp"
 #include "utils/assert.h"
+#include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <format>
 #include <llvm/IR/Function.h>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -86,6 +88,12 @@ namespace kepler {
     struct NodeBody {
         std::vector<ASTNode*> nodes;
         bool contains_return = false;
+    };
+
+    struct TypeIdentifier {
+        std::optional<IdentifierPath> module_path;
+        StringId identifier_id;
+        SourceLocation source_location;
     };
 
     llvm::Function::LinkageTypes get_llvm_linkage_kind(LinkageKind linkage_kind);

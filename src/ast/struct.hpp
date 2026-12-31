@@ -12,20 +12,16 @@
 #include "ast/ast_node.hpp"
 #include "diagnostics/source_location.hpp"
 #include "type_system/type.hpp"
-#include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
-#include <optional>
 #include <utility>
 #include <vector>
 
 namespace kepler {
 
     struct StructNodeMember {
-        std::optional<IdentifierPath> type_module_path;
-        StringId type_identifier_id;
+        TypeIdentifier type_identifier;
         TypeId type_id;
         StringId identifier_id;
-        SourceLocation type_source_location;
         SourceLocation identifier_source_location;
     };
 

@@ -36,6 +36,7 @@
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -131,6 +132,41 @@ namespace kepler {
         template <TokenKind... T>
         bool synchronisation_tokens_contains(TokenKind token_kind) {
             return ((token_kind == T) || ...);
+        }
+
+        template <TokenKind... Sync, TokenKind... Consume>
+        // clang-format off
+        std::optional<TypeIdentifier> parse_type_identifier(const std::string& module_path_message_postfix,
+            SynchronizationSet<Sync...> synchronisation_tokens,
+            SynchronizationSet<Consume...> consume_tokens)
+        {
+            // clang-format on
+            KPL_ASSERT_NOT_NULLPTR(current_token);
+            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
+
+            // Parse type module path
+            TypeIdentifier type_identifier{.module_path = std::nullopt};
+            if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
+                const auto type_module_path = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
+                if (!type_module_path.has_value()) {
+                    const Diagnostic& diagnostic = type_module_path.error();
+                    diagnostic_sink.report(diagnostic.code, diagnostic.message + module_path_message_postfix, current_token->source_location);
+                    recover(synchronisation_tokens, consume_tokens);
+                    return std::nullopt;
+                }
+                type_identifier.module_path = std::move(type_module_path.value());
+            }
+            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
+            KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
+            type_identifier.identifier_id = std::get<StringId>(current_token->data);
+            type_identifier.source_location = current_token->source_location;
+            if (type_identifier.module_path.has_value()) {
+                const uint32_t end_position = type_identifier.source_location.position + type_identifier.source_location.size;
+                type_identifier.source_location.position = type_identifier.module_path->identifier_parts.front().source_location.position;
+                type_identifier.source_location.size = end_position - type_identifier.source_location.position;
+            }
+            next_token(true); // eat type identifier
+            return type_identifier;
         }
 
         template <TokenKind... T>

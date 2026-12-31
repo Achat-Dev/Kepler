@@ -21,7 +21,6 @@
 #include "diagnostics/source_location.hpp"
 #include "lexer/token.hpp"
 #include "utils/assert.h"
-#include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <expected>
 #include <format>
@@ -200,34 +199,22 @@ namespace kepler {
         std::vector<ParameterData> parameter_data;
         bool is_variadic = false;
         while (current_token->token_kind == TokenKind::Identifier) {
-            KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
-            const Token* parameter_type_token = current_token;
-            next_token(true); // eat type identifier
+            const auto type_identifier = parse_type_identifier(" in parameter type path",
+                SynchronizationSet<TokenKind::Newline, TokenKind::End>{},
+                SynchronizationSet<TokenKind::Newline>{});
+            if (!type_identifier.has_value()) {
+                continue;
+            }
+
             if (current_token->token_kind != TokenKind::Identifier) {
                 diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected identifier after parameter type", current_token->source_location);
                 recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
                 return nullptr;
             }
 
-            // Parse type module path
-            std::optional<IdentifierPath> type_module_path = std::nullopt;
-            if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
-                const auto type_module_path_parse_result = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
-                if (!type_module_path_parse_result.has_value()) {
-                    const Diagnostic& diagnostic = type_module_path_parse_result.error();
-                    diagnostic_sink.report(diagnostic.code, diagnostic.message + " in parameter type path", current_token->source_location);
-                    recover(SynchronizationSet<TokenKind::Newline, TokenKind::End>{}, SynchronizationSet<TokenKind::Newline>{});
-                    continue;
-                }
-                type_module_path = std::move(type_module_path_parse_result.value());
-            }
-            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
-            KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
             parameter_data.push_back({
-                .type_module_path = std::move(type_module_path),
-                .type_identifier_id = std::get<StringId>(parameter_type_token->data),
+                .type_identifier = std::move(type_identifier.value()),
                 .identifier_id = std::get<StringId>(current_token->data),
-                .type_source_location = parameter_type_token->source_location,
                 .identifier_source_location = current_token->source_location,
             });
 
@@ -306,23 +293,11 @@ namespace kepler {
                 continue;
             }
 
-            // Parse type module path
-            std::optional<IdentifierPath> type_module_path = std::nullopt;
-            if (peek_next_token_kind(1, true) == TokenKind::DoubleColon) {
-                const auto type_module_path_parse_result = parse_identifier_path(TokenKind::DoubleColon, IdentifierPathParseKind::ReturnAtLastIdentifier);
-                if (!type_module_path_parse_result.has_value()) {
-                    const Diagnostic& diagnostic = type_module_path_parse_result.error();
-                    diagnostic_sink.report(diagnostic.code, diagnostic.message + " in member type path", current_token->source_location);
-                    recover(SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
-                    continue;
-                }
-                type_module_path = std::move(type_module_path_parse_result.value());
+            const auto type_identifier = parse_type_identifier(" in member type path", SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
+            if (!type_identifier.has_value()) {
+                continue;
             }
-            KPL_ASSERT_THAT(current_token->token_kind == TokenKind::Identifier);
-            KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
-            const Token* member_type_token = current_token;
 
-            next_token(true); // eat type identifier
             if (current_token->token_kind != TokenKind::Identifier) {
                 diagnostic_sink.report(DiagnosticCode::UnexpectedToken, "Expected identifier after type for struct member", current_token->source_location);
                 recover(SynchronizationSet<TokenKind::End>{}, SynchronizationSet<>{});
@@ -330,10 +305,8 @@ namespace kepler {
             }
             KPL_ASSERT_THAT(std::holds_alternative<StringId>(current_token->data));
             members.push_back({
-                .type_module_path = std::move(type_module_path),
-                .type_identifier_id = std::get<StringId>(member_type_token->data),
+                .type_identifier = std::move(type_identifier.value()),
                 .identifier_id = std::get<StringId>(current_token->data),
-                .type_source_location = member_type_token->source_location,
                 .identifier_source_location = current_token->source_location,
             });
             next_token(true); // eat identifier

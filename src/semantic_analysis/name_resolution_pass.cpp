@@ -277,11 +277,12 @@ namespace kepler {
         parameter_type_identifier_ids.reserve(prototype->parameter_data.size());
         for (ParameterData& parameter_data : prototype->parameter_data) {
             KPL_ASSERT_THAT(parameter_data.type_id == TypeId::invalid());
-            KPL_ASSERT_THAT(parameter_data.type_identifier_id != StringId::invalid());
-            const auto parameter_type_symbol = resolve_type_identifier_to_type_symbol(parameter_data.type_identifier_id, parameter_data.type_module_path);
+            KPL_ASSERT_THAT(parameter_data.type_identifier.identifier_id != StringId::invalid());
+            const auto parameter_type_symbol = resolve_type_identifier_to_type_symbol(parameter_data.type_identifier.identifier_id,
+                parameter_data.type_identifier.module_path);
             if (!parameter_type_symbol.has_value()) {
                 const Diagnostic& diagnostic = parameter_type_symbol.error();
-                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), parameter_data.type_source_location);
+                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), parameter_data.type_identifier.source_location);
                 prototype->node_kind = ASTNodeKind::Poison;
                 return {.poisoned = true};
             }
@@ -290,7 +291,7 @@ namespace kepler {
             KPL_ASSERT_THAT(parameter_type_id != TypeId::invalid());
             parameter_data.type_id = parameter_type_id;
             parameter_type_ids.push_back(parameter_type_id);
-            parameter_type_identifier_ids.push_back(parameter_data.type_identifier_id);
+            parameter_type_identifier_ids.push_back(parameter_data.type_identifier.identifier_id);
         }
 
         // Ensure that variadic is only used in extern functions
@@ -426,7 +427,7 @@ namespace kepler {
                 source_location.size = 1;
             } else {
                 // More parameters than expected, highlight them
-                source_location.position = prototype->parameter_data[expected_signature.parameter_count].type_source_location.position;
+                source_location.position = prototype->parameter_data[expected_signature.parameter_count].type_identifier.source_location.position;
                 const SourceLocation& last_parameter_location = prototype->parameter_data.back().identifier_source_location;
                 const size_t last_parameter_end_position = last_parameter_location.position + last_parameter_location.size;
                 source_location.size = last_parameter_end_position - source_location.position;
@@ -458,13 +459,13 @@ namespace kepler {
     void NameResolutionPass::create_struct_members(Struct* struct_node) {
         std::vector<StructNodeMember> valid_members;
         for (StructNodeMember& member : struct_node->members) {
-            KPL_ASSERT_THAT(member.type_identifier_id != StringId::invalid());
+            KPL_ASSERT_THAT(member.type_identifier.identifier_id != StringId::invalid());
             KPL_ASSERT_THAT(member.type_id == TypeId::invalid());
             // Check if valid type
-            const auto type_symbol = resolve_type_identifier_to_type_symbol(member.type_identifier_id, member.type_module_path);
+            const auto type_symbol = resolve_type_identifier_to_type_symbol(member.type_identifier.identifier_id, member.type_identifier.module_path);
             if (!type_symbol.has_value()) {
                 const Diagnostic& diagnostic = type_symbol.error();
-                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), member.type_source_location);
+                diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), member.type_identifier.source_location);
                 struct_node->node_kind = ASTNodeKind::Poison;
                 continue;
             }
@@ -739,7 +740,7 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(statement);
         KPL_ASSERT_NOT_NULLPTR(statement->assignment_statement);
         KPL_ASSERT_THAT(statement->type_id == TypeId::invalid());
-        KPL_ASSERT_THAT(statement->type_identifier_id != StringId::invalid());
+        KPL_ASSERT_THAT(statement->type_identifier.identifier_id != StringId::invalid());
         KPL_ASSERT_THAT(statement->identifier_id != StringId::invalid());
         KPL_ASSERT_THAT(statement->node_kind != ASTNodeKind::Poison);
         KPL_ASSERT_THAT(module_id != ModuleId::invalid());
@@ -754,7 +755,7 @@ namespace kepler {
             return {.poisoned = true};
         }
 
-        const auto type_symbol = resolve_type_identifier_to_type_symbol(statement->type_identifier_id, statement->module_path);
+        const auto type_symbol = resolve_type_identifier_to_type_symbol(statement->type_identifier.identifier_id, statement->type_identifier.module_path);
         if (!type_symbol.has_value()) {
             const Diagnostic& diagnostic = type_symbol.error();
             diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), statement->source_location);

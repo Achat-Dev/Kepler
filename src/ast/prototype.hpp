@@ -15,9 +15,7 @@
 #include "semantic_analysis/symbol_id.hpp"
 #include "type_system/type.hpp"
 #include "type_system/type_table.hpp"
-#include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
-#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -26,12 +24,10 @@
 namespace kepler {
 
     struct ParameterData {
-        std::optional<IdentifierPath> type_module_path;
-        StringId type_identifier_id;
+        TypeIdentifier type_identifier;
         StringId identifier_id;
         TypeId type_id;
         SymbolId symbol_id;
-        SourceLocation type_source_location;
         SourceLocation identifier_source_location;
     };
 

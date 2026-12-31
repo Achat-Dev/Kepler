@@ -422,15 +422,17 @@ namespace kepler {
             return nullptr;
         }
 
-        const StringId variable_type_id = std::get<StringId>(variable_type_token->data);
+        const TypeIdentifier variable_type_identifier{
+            .module_path = std::nullopt,
+            .identifier_id = std::get<StringId>(variable_type_token->data),
+            .source_location = variable_type_token->source_location,
+        };
         const StringId variable_identifier_id = std::get<StringId>(variable_identifier_token->data);
         VariableExpression* variable = allocator->allocate<VariableExpression>(variable_identifier_id, variable_identifier_token->source_location);
         AssignmentStatement* assignment_statement = allocator->allocate<AssignmentStatement>(variable,
             start_value,
             variable_identifier_token->source_location);
-        const IdentifierPath type_identifier_path = identifier_id_to_path(variable_type_id, variable_type_token->source_location);
-        VariableDefinitionStatement* variable_definition_statement = allocator->allocate<VariableDefinitionStatement>(std::nullopt,
-            variable_type_id,
+        VariableDefinitionStatement* variable_definition_statement = allocator->allocate<VariableDefinitionStatement>(std::move(variable_type_identifier),
             variable_identifier_id,
             assignment_statement,
             variable_type_token->source_location);
@@ -515,16 +517,19 @@ namespace kepler {
         if (!assignment_statement) {
             return nullptr; // parse_assignment already recovered, so no need to recover here
         }
-        KPL_ASSERT_THAT(std::holds_alternative<StringId>(type_token->data));
-        const StringId type_identifier_id = std::get<StringId>(type_token->data);
         SourceLocation source_location = type_token->source_location;
         if (type_module_path.has_value()) {
             const uint32_t end_position = source_location.position + source_location.size;
             source_location.position = type_module_path->source_location.position;
             source_location.size = end_position - source_location.position;
         }
-        return allocator->allocate<VariableDefinitionStatement>(std::move(type_module_path),
-            type_identifier_id,
+        KPL_ASSERT_THAT(std::holds_alternative<StringId>(type_token->data));
+        const TypeIdentifier type_identifier{
+            .module_path = std::move(type_module_path),
+            .identifier_id = std::get<StringId>(type_token->data),
+            .source_location = source_location,
+        };
+        return allocator->allocate<VariableDefinitionStatement>(std::move(type_identifier),
             identifier_id,
             assignment_statement,
             std::move(source_location));
