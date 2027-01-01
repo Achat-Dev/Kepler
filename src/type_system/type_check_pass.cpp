@@ -527,7 +527,8 @@ namespace kepler {
 
         KPL_ASSERT_THAT(statement->type_id != TypeId::invalid());
         if (statement->type_id == get_builtin_type_id(TypeKind::Void)) {
-            diagnostic_sink.report(DiagnosticCode::InvalidVariableType, "Cannot create a variable of type 'void'", statement->source_location);
+            diagnostic_sink.report(DiagnosticCode::InvalidVariableType, "Cannot create a variable of type 'void'",
+                statement->type_identifier.source_location);
             statement->node_kind = ASTNodeKind::Poison;
             return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
         }
