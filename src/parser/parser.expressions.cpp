@@ -30,6 +30,7 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -253,22 +254,22 @@ namespace kepler {
             "Required token: '{}', received: '{}'",
             TokenKind::Literal,
             current_token->token_kind);
-        const SourceLocation& source_location = current_token->source_location;
-        const auto literal_data = current_token->data;
+        Expression* expression = std::visit([this](const auto& literal_data) -> Expression* {
+            using ValueType = std::decay_t<decltype(literal_data)>;
+            if constexpr (std::is_same_v<ValueType, double>) {
+                return allocator->allocate<FloatingPointLiteralExpression>(literal_data, current_token->source_location);
+            } else if constexpr (std::is_same_v<ValueType, IntegerLiteralTokenData>) {
+                return allocator->allocate<IntegerLiteralExpression>(literal_data.literal_id, literal_data.format_kind, current_token->source_location);
+            } else if constexpr (std::is_same_v<ValueType, StringId>) {
+                return allocator->allocate<StringLiteralExpression>(literal_data, current_token->source_location);
+            } else if constexpr (std::is_same_v<ValueType, bool>) {
+                return allocator->allocate<BooleanLiteralExpression>(literal_data, current_token->source_location);
+            }
+            KPL_ASSERT_UNREACHABLE("Missing visit implementation for literal token data '{}'", typeid(literal_data).name());
+        },
+            current_token->data);
         next_token(true); // eat the literal
-
-        // TODO (improvement): Replace with std::visit
-        if (std::holds_alternative<double>(literal_data)) {
-            return allocator->allocate<FloatingPointLiteralExpression>(std::get<double>(literal_data), source_location);
-        } else if (std::holds_alternative<IntegerLiteralTokenData>(literal_data)) {
-            const IntegerLiteralTokenData token_data = std::get<IntegerLiteralTokenData>(literal_data);
-            return allocator->allocate<IntegerLiteralExpression>(token_data.literal_id, token_data.format_kind, source_location);
-        } else if (std::holds_alternative<StringId>(literal_data)) {
-            return allocator->allocate<StringLiteralExpression>(std::get<StringId>(literal_data), source_location);
-        } else if (std::holds_alternative<bool>(literal_data)) {
-            return allocator->allocate<BooleanLiteralExpression>(std::get<bool>(literal_data), source_location);
-        }
-        KPL_ASSERT_UNREACHABLE("Literal token doesn't contain the correct literal data");
+        return expression;
     }
 
     Expression* Parser::parse_parenthesis() {
