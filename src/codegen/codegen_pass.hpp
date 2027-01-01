@@ -12,6 +12,7 @@
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
 #include "ast/ast_pass.hpp"
+#include "ast/enum.hpp"
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
@@ -99,6 +100,7 @@ namespace kepler {
 
         void forward_declare_types(const std::vector<TypeNode*>& type_nodes);
         void forward_declare_struct(const Struct* struct_node);
+        void forward_declare_enum(const Enum* enum_node);
         void forward_declare_prototypes(const std::vector<ASTNode*>& nodes);
         void forward_declare_prototype(const Prototype* prototype, LinkageKind linkage_kind, bool is_extern);
         void codegen_type_bodies(const std::vector<TypeNode*>& type_nodes);

@@ -87,7 +87,7 @@ namespace kepler {
         std::vector<Scope> scopes;
         ArenaAllocator symbol_allocator;
 
-        std::expected<std::vector<Symbol*>, Diagnostic> find_symbols_of_kind(ModuleId module_id,
+        std::expected<std::vector<Symbol*>, Diagnostic> find_symbols_of_kinds(ModuleId module_id,
             StringId identifier_id,
             std::unordered_set<SymbolKind> requested_symbol_kinds,
             bool is_imported_module,

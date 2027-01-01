@@ -658,7 +658,7 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(statement->value_expression);
         KPL_ASSERT_THAT(statement->node_kind != ASTNodeKind::Poison);
         const NameResolutionResult assignment_target_nrr = std::visit(
-            [this, variable_symbol_id](auto& expression) -> NameResolutionResult {
+            [this, statement, variable_symbol_id](auto& expression) -> NameResolutionResult {
                 KPL_ASSERT_NOT_NULLPTR(expression);
                 KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
                 using ValueType = std::decay_t<decltype(expression)>;
@@ -666,7 +666,12 @@ namespace kepler {
                     VariableExpression* variable_expression = static_cast<VariableExpression*>(expression);
                     return resolve_variable_expression(variable_expression, variable_symbol_id);
                 } else if constexpr (std::is_same_v<ValueType, MemberExpression*>) {
-                    return resolve_node(expression);
+                    const NameResolutionResult resolution_result = resolve_member_expression(expression);
+                    if (!resolution_result.poisoned && std::holds_alternative<EnumMemberAccessData>(expression->access_data)) {
+                        diagnostic_sink.report(DiagnosticCode::InvalidAssignment, "Cannot assign to an enum value", statement->source_location);
+                        return {.poisoned = true};
+                    }
+                    return {.poisoned = false};
                 }
                 KPL_ASSERT_UNREACHABLE("Missing visit implementation for AssignmentTargetExpression '{}'", typeid(expression).name());
             },
@@ -868,14 +873,15 @@ namespace kepler {
     NameResolutionResult NameResolutionPass::resolve_member_expression(MemberExpression* expression) const {
         KPL_ASSERT_NOT_NULLPTR(expression);
         KPL_ASSERT_THAT(expression->object_symbol_id == SymbolId::invalid());
-        KPL_ASSERT_THAT(expression->access_data.empty());
+        KPL_ASSERT_THAT(std::holds_alternative<std::monostate>(expression->access_data));
         KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        const std::vector<IdentifierPathPart> member_path_parts = expression->member_path.identifier_parts;
+
+        // Search object symbol
+        const std::vector<IdentifierPathPart>& member_path_parts = expression->member_path.identifier_parts;
         KPL_ASSERT_THAT(member_path_parts.size() > 1);
         const IdentifierPathPart& first_path_part = member_path_parts[0];
         KPL_ASSERT_THAT(first_path_part.identifier_id != StringId::invalid());
-        // TODO: Resolve enum values
-        const auto found_symbols = symbol_table.find_symbols_of_kind(module_id, first_path_part.identifier_id, SymbolKind::Variable);
+        const auto found_symbols = symbol_table.find_symbols_of_kinds(module_id, first_path_part.identifier_id, {SymbolKind::Variable, SymbolKind::Type});
         if (!found_symbols.has_value()) {
             const Diagnostic& diagnostic = found_symbols.error();
             diagnostic_sink.report(diagnostic.code, std::move(diagnostic.message), first_path_part.source_location);
@@ -889,61 +895,88 @@ namespace kepler {
             return {.poisoned = true};
         }
 
+        // Resolve member based on object kind
         KPL_ASSERT_THAT(found_symbols.value().size() == 1);
         const Symbol* object_symbol = found_symbols.value()[0];
+        expression->object_symbol_id = object_symbol->id;
         KPL_ASSERT_THAT(object_symbol->type_id != TypeId::invalid());
         const Type* object_type = type_table.lookup(object_symbol->type_id);
-        if (object_type->type_kind != TypeKind::Struct) {
-            const std::string message = std::format("Symbol '{}' is of type '{}', which doesn't have any members",
-                StringPool::get().lookup(first_path_part.identifier_id),
-                *object_type);
-            diagnostic_sink.report(DiagnosticCode::InvalidMemberAccess, std::move(message), first_path_part.source_location);
-            expression->node_kind = ASTNodeKind::Poison;
-            return {.poisoned = true};
-        }
-        expression->object_symbol_id = object_symbol->id;
+        if (object_type->type_kind == TypeKind::Struct) {
+            // Resolve struct member
+            const StructType* struct_type = static_cast<const StructType*>(object_type);
+            TypeId member_type_id;
+            std::vector<StructMemberAccessData> member_access_data;
+            for (size_t i = 1; i < member_path_parts.size(); i++) {
+                const IdentifierPathPart& identifier_path_part = member_path_parts[i];
+                KPL_ASSERT_THAT(identifier_path_part.identifier_id != StringId::invalid());
+                const StructTypeMember* member = struct_type->find_member(identifier_path_part.identifier_id);
+                if (member == nullptr) {
+                    const std::string message = std::format("Unknown member '{}' on type '{}'",
+                        StringPool::get().lookup(identifier_path_part.identifier_id),
+                        *object_type);
+                    diagnostic_sink.report(DiagnosticCode::UnknownMember, std::move(message), identifier_path_part.source_location);
+                    expression->node_kind = ASTNodeKind::Poison;
+                    return {.poisoned = true};
+                }
+                KPL_ASSERT_THAT(member->type_id != TypeId::invalid());
+                member_access_data.push_back({
+                    .struct_type_id = struct_type->id,
+                    .member_index = struct_type->get_member_index(identifier_path_part.identifier_id),
+                });
+                member_type_id = member->type_id;
 
-        const StructType* struct_type = static_cast<const StructType*>(object_type);
-        TypeId member_type_id;
-        std::vector<MemberAccessData> member_access_data;
-        for (size_t i = 1; i < member_path_parts.size(); i++) {
-            const IdentifierPathPart& identifier_path_part = member_path_parts[i];
-            KPL_ASSERT_THAT(identifier_path_part.identifier_id != StringId::invalid());
-            const StructTypeMember* member = struct_type->find_member(identifier_path_part.identifier_id);
-            if (member == nullptr) {
-                const std::string message = std::format("Unknown member '{}' on type '{}'",
-                    StringPool::get().lookup(identifier_path_part.identifier_id),
+                Type* member_type = type_table.lookup(member->type_id);
+                KPL_ASSERT_THAT(member_type->type_kind != TypeKind::Void);
+                if (member_type->type_kind == TypeKind::Struct) {
+                    struct_type = static_cast<StructType*>(member_type);
+                } else if (i != member_path_parts.size() - 1) {
+                    const std::string message = std::format("Member '{}' is of type '{}', which doesn't have any members",
+                        StringPool::get().lookup(identifier_path_part.identifier_id),
+                        *member_type);
+                    diagnostic_sink.report(DiagnosticCode::InvalidMemberAccess, std::move(message), identifier_path_part.source_location);
+                    expression->node_kind = ASTNodeKind::Poison;
+                    return {.poisoned = true};
+                }
+            }
+
+            KPL_ASSERT_THAT(member_type_id != TypeId::invalid());
+            KPL_ASSERT_THAT(!member_access_data.empty());
+            expression->member_type_id = member_type_id;
+            expression->access_data = std::move(member_access_data);
+            return {.poisoned = false};
+        } else if (object_type->type_kind == TypeKind::Enum) {
+            // Resolve enum member
+            const IdentifierPathPart& member_path_part = member_path_parts[1];
+            const EnumType* enum_type = static_cast<const EnumType*>(object_type);
+            const auto it = enum_type->members.find(member_path_part.identifier_id);
+            if (it == enum_type->members.end()) {
+                const std::string message = std::format("Unknown enum value '{}' on enum '{}'",
+                    StringPool::get().lookup(member_path_part.identifier_id),
                     *object_type);
-                diagnostic_sink.report(DiagnosticCode::UnknownMember, std::move(message), identifier_path_part.source_location);
+                diagnostic_sink.report(DiagnosticCode::UnknownMember, std::move(message), member_path_part.source_location);
                 expression->node_kind = ASTNodeKind::Poison;
                 return {.poisoned = true};
             }
-            KPL_ASSERT_THAT(member->type_id != TypeId::invalid());
-            member_access_data.push_back({
-                .struct_type_id = struct_type->id,
-                .member_index = struct_type->get_member_index(identifier_path_part.identifier_id),
-            });
-            member_type_id = member->type_id;
-
-            Type* member_type = type_table.lookup(member->type_id);
-            KPL_ASSERT_THAT(member_type->type_kind != TypeKind::Void);
-            if (member_type->type_kind == TypeKind::Struct) {
-                struct_type = static_cast<StructType*>(member_type);
-            } else if (i != member_path_parts.size() - 1) {
-                const std::string message = std::format("Member '{}' is of type '{}', which doesn't have any members",
-                    StringPool::get().lookup(identifier_path_part.identifier_id),
-                    *member_type);
-                diagnostic_sink.report(DiagnosticCode::InvalidMemberAccess, std::move(message), identifier_path_part.source_location);
+            if (member_path_parts.size() > 2) {
+                const std::string message = std::format("Enum value '{}' doesn't have any members", StringPool::get().lookup(member_path_part.identifier_id));
+                diagnostic_sink.report(DiagnosticCode::InvalidMemberAccess, std::move(message), member_path_parts[2].source_location);
                 expression->node_kind = ASTNodeKind::Poison;
                 return {.poisoned = true};
             }
+            expression->member_type_id = object_type->id;
+            expression->access_data = EnumMemberAccessData{
+                .member_identifier_id = member_path_part.identifier_id,
+                .underlying_type_id = enum_type->underlying_type_id,
+            };
+            return {.poisoned = false};
         }
 
-        KPL_ASSERT_THAT(member_type_id != TypeId::invalid());
-        KPL_ASSERT_THAT(!member_access_data.empty());
-        expression->member_type_id = member_type_id;
-        expression->access_data = std::move(member_access_data);
-        return {.poisoned = false};
+        const std::string message = std::format("Symbol '{}' is of type '{}', which doesn't have any members",
+            StringPool::get().lookup(first_path_part.identifier_id),
+            *object_type);
+        diagnostic_sink.report(DiagnosticCode::InvalidMemberAccess, std::move(message), first_path_part.source_location);
+        expression->node_kind = ASTNodeKind::Poison;
+        return {.poisoned = true};
     }
 
     NameResolutionResult NameResolutionPass::resolve_object_initializer_expression(ObjectInitializerExpression* expression) const {

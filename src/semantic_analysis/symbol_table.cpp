@@ -171,7 +171,7 @@ namespace kepler {
         KPL_ASSERT_THAT(module.current_scope_id.value < scopes.size(), "Scope count: {}, received id: {}", scopes.size(), module.current_scope_id.value);
         KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Types can only be defined on the top level
         // Types are created first, so this can only return other Types
-        const auto found_symbols = find_symbols_of_kind(module_id, identifier_id, all_symbol_kinds, false, false, true);
+        const auto found_symbols = find_symbols_of_kinds(module_id, identifier_id, all_symbol_kinds, false, false, true);
         KPL_ASSERT_THAT(found_symbols.has_value());
         const std::vector<Symbol*> existing_symbols = found_symbols.value();
         if (!existing_symbols.empty()) {
@@ -197,7 +197,7 @@ namespace kepler {
         KPL_ASSERT_THAT(identifier_id != StringId::invalid());
         Module& module = modules[module_id.value];
         KPL_ASSERT_THAT(module.current_scope_id.value < scopes.size(), "Scope count: {}, received id: {}", scopes.size(), module.current_scope_id.value);
-        const auto found_symbol = find_symbols_of_kind(module_id, identifier_id, all_symbol_kinds, false, false, true);
+        const auto found_symbol = find_symbols_of_kinds(module_id, identifier_id, all_symbol_kinds, false, false, true);
         KPL_ASSERT_THAT(found_symbol.has_value());
         const std::vector<Symbol*> existing_symbols = found_symbol.value();
         if (!existing_symbols.empty()) {
@@ -294,7 +294,7 @@ namespace kepler {
             }
         } else {
             // Check if prototype already exists
-            const auto found_symbol = find_symbols_of_kind(module_id, identifier_id, all_symbol_kinds, false, false, true);
+            const auto found_symbol = find_symbols_of_kinds(module_id, identifier_id, all_symbol_kinds, false, false, true);
             KPL_ASSERT_THAT(found_symbol.has_value());
             const std::vector<Symbol*> existing_symbols = found_symbol.value();
             if (!existing_symbols.empty()) {
@@ -359,7 +359,7 @@ namespace kepler {
     std::expected<std::vector<Symbol*>, Diagnostic> SymbolTable::find_symbols_of_kind(ModuleId module_id, StringId identifier_id, SymbolKind symbol_kind) {
         KPL_ASSERT_THAT(module_id.value < modules.size(), "Module count: {}, received id: {}", modules.size(), module_id.value);
         KPL_ASSERT_THAT(identifier_id != StringId::invalid());
-        return find_symbols_of_kind(module_id, identifier_id, {symbol_kind}, false, true, false);
+        return find_symbols_of_kinds(module_id, identifier_id, {symbol_kind}, false, true, false);
     }
 
     // clang-format off
@@ -370,7 +370,7 @@ namespace kepler {
         // clang-format on
         KPL_ASSERT_THAT(module_id.value < modules.size(), "Module count: {}, received id: {}", modules.size(), module_id.value);
         KPL_ASSERT_THAT(identifier_id != StringId::invalid());
-        return find_symbols_of_kind(module_id, identifier_id, symbol_kinds, false, true, false);
+        return find_symbols_of_kinds(module_id, identifier_id, symbol_kinds, false, true, false);
     }
 
     // clang-format off
@@ -425,9 +425,9 @@ namespace kepler {
             });
         } else if (found_modules.size() == 1) {
             if (found_modules[0]->id == module_id) {
-                return find_symbols_of_kind(found_modules[0]->id, identifier_id, symbol_kinds, false, false, false);
+                return find_symbols_of_kinds(found_modules[0]->id, identifier_id, symbol_kinds, false, false, false);
             } else {
-                return find_symbols_of_kind(found_modules[0]->id, identifier_id, symbol_kinds, true, false, false);
+                return find_symbols_of_kinds(found_modules[0]->id, identifier_id, symbol_kinds, true, false, false);
             }
         } else {
             // TODO (improvement): Right now there will always be an error as soon as an ambiguous module path is found,
@@ -450,7 +450,7 @@ namespace kepler {
     }
 
     // clang-format off
-    std::expected<std::vector<Symbol*>, Diagnostic> SymbolTable::find_symbols_of_kind(ModuleId module_id,
+    std::expected<std::vector<Symbol*>, Diagnostic> SymbolTable::find_symbols_of_kinds(ModuleId module_id,
         StringId identifier_id,
         std::unordered_set<SymbolKind> requested_symbol_kinds,
         bool is_imported_module,
@@ -499,7 +499,7 @@ namespace kepler {
                     modules.size(),
                     imported_module_id.value);
                 // If recursive imports are wanted, the second false here needs to be changed to true
-                const auto imported_candidate_symbols = find_symbols_of_kind(imported_module_id, identifier_id, requested_symbol_kinds, true, false, true);
+                const auto imported_candidate_symbols = find_symbols_of_kinds(imported_module_id, identifier_id, requested_symbol_kinds, true, false, true);
                 KPL_ASSERT_THAT(imported_candidate_symbols.has_value()); // find only returns a diagnostic if imported symbols are searched
                 // Every found symbol is of the same kind, so only checking if the first symbol kind is correct is enough
                 // This is the case because every imported symbol only searches itself, which means it can either find
@@ -529,8 +529,8 @@ namespace kepler {
 
         // If the searched identifier is found in at least one module, it's potentially ambiguous
         // The expection to this rule are overloadable symbols, which means that the identifier is allowed to match multiple prototype symbols
-        std::unordered_set<SymbolKind> found_candidate_symbol_kinds;
         const bool any_symbol_kind_requested = requested_symbol_kinds == all_symbol_kinds;
+        std::unordered_set<SymbolKind> found_candidate_symbol_kinds;
         bool ambiguous_symbols_found = false;
         for (const Symbol* candidate_symbol : result) {
             const SymbolKind candidate_symbol_kind = candidate_symbol->get_symbol_kind();

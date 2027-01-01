@@ -10,6 +10,7 @@
 #include "codegen/codegen_pass.hpp"
 #include "ast/abstract_syntax_tree.hpp"
 #include "ast/ast_node.hpp"
+#include "ast/enum.hpp"
 #include "ast/expressions/binary_expression.hpp"
 #include "ast/expressions/call_expression.hpp"
 #include "ast/expressions/expression.hpp"
@@ -257,6 +258,7 @@ namespace kepler {
                     forward_declare_struct(static_cast<const Struct*>(type_node));
                     break;
                 case ASTNodeKind::Enum:
+                    forward_declare_enum(static_cast<const Enum*>(type_node));
                     break;
                 default:
                     KPL_ASSERT_UNREACHABLE("Cannot forward declare type with node kind '{}'", static_cast<int>(type_node->node_kind));
@@ -270,10 +272,21 @@ namespace kepler {
         KPL_ASSERT_THAT(struct_node->type_id != TypeId::invalid());
         KPL_ASSERT_THAT(struct_node->node_kind != ASTNodeKind::Poison);
         const StringId mangled_identifier_id = create_mangled_identifier(struct_node->identifier_id);
-        const Type* type = type_table.lookup(struct_node->type_id);
         llvm::StructType* llvm_type = llvm::StructType::create(context, StringPool::get().lookup(mangled_identifier_id));
         KPL_ASSERT_THAT(!llvm_types.contains(struct_node->type_id));
         const auto [it, emplaced] = llvm_types.emplace(struct_node->type_id, llvm_type);
+        KPL_ASSERT_THAT(emplaced);
+    }
+
+    void CodegenPass::forward_declare_enum(const Enum* enum_node) {
+        KPL_ASSERT_NOT_NULLPTR(enum_node);
+        KPL_ASSERT_THAT(enum_node->type_id != TypeId::invalid());
+        KPL_ASSERT_THAT(enum_node->underlying_type_id != TypeId::invalid());
+        KPL_ASSERT_THAT(enum_node->node_kind != ASTNodeKind::Poison);
+        KPL_ASSERT_THAT(is_builtin_type(type_table.lookup(enum_node->underlying_type_id)));
+        KPL_ASSERT_THAT(is_integer_type(type_table.lookup(enum_node->underlying_type_id)));
+        KPL_ASSERT_THAT(!llvm_types.contains(enum_node->type_id));
+        const auto [it, emplaced] = llvm_types.emplace(enum_node->type_id, get_llvm_type(enum_node->underlying_type_id));
         KPL_ASSERT_THAT(emplaced);
     }
 
@@ -508,13 +521,13 @@ namespace kepler {
                 using ValueType = std::decay_t<decltype(expression)>;
                 if constexpr (std::is_same_v<ValueType, MemberExpression*>) {
                     KPL_ASSERT_NOT_NULLPTR(expression);
-                    KPL_ASSERT_THAT(!expression->access_data.empty());
+                    KPL_ASSERT_THAT(std::holds_alternative<std::vector<StructMemberAccessData>>(expression->access_data));
                     KPL_ASSERT_THAT(expression->object_symbol_id != SymbolId::invalid());
                     KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
                     KPL_ASSERT_THAT(llvm_values.contains(expression->object_symbol_id));
                     KPL_ASSERT_THAT(llvm::isa<llvm::AllocaInst>(llvm_values[expression->object_symbol_id]));
                     llvm::Value* gep = llvm_values[expression->object_symbol_id];
-                    for (const MemberAccessData& access_data : expression->access_data) {
+                    for (const StructMemberAccessData& access_data : std::get<std::vector<StructMemberAccessData>>(expression->access_data)) {
                         KPL_ASSERT_THAT(access_data.struct_type_id != TypeId::invalid());
                         llvm::Type* llvm_type = get_llvm_type(access_data.struct_type_id);
                         KPL_ASSERT_THAT(llvm::isa<llvm::StructType>(llvm_type));
@@ -718,11 +731,12 @@ namespace kepler {
         KPL_ASSERT_THAT(!literal_string.empty());
         const uint8_t radix = get_integer_format_radix(expression->format_kind);
         const Type* target_type = type_table.lookup(expression->target_type_id);
+        const uint32_t type_bitwidth = get_number_bitwidth(target_type);
+        // We create APInts first in these because ConstantInt::get() doesn't have an overload for strings
         if (is_integer_type(target_type)) {
             // Both signed and unsigned integers use llvm unsigned representation
             // This is because only the bit pattern counts: negative values are created through negation expressions,
             // which handle the negative values
-            const uint32_t type_bitwidth = get_number_bitwidth(target_type);
             const llvm::APInt llvm_value(type_bitwidth, literal_string, radix);
             return {.llvm_value = llvm::ConstantInt::get(get_llvm_type(expression->target_type_id), llvm_value), .returns = false};
         } else if (is_floating_point_type(target_type)) {
@@ -731,7 +745,6 @@ namespace kepler {
             } else {
                 // If the value is not in decimal format it cannot be parsed directly by llvm
                 // That why we create an int first and then convert it to a float
-                const uint32_t type_bitwidth = get_number_bitwidth(target_type);
                 const llvm::APInt llvm_int_value(type_bitwidth, literal_string, radix);
                 llvm::APFloat llvm_float_value(0.0f);
                 llvm_float_value.convertFromAPInt(llvm_int_value, false, llvm::APFloat::rmNearestTiesToEven);
@@ -918,23 +931,41 @@ namespace kepler {
 
     CodegenResult CodegenPass::codegen_member_expression(const MemberExpression* expression) {
         KPL_ASSERT_NOT_NULLPTR(expression);
-        KPL_ASSERT_THAT(!expression->access_data.empty());
         KPL_ASSERT_THAT(expression->object_symbol_id != SymbolId::invalid());
+        KPL_ASSERT_THAT(!std::holds_alternative<std::monostate>(expression->access_data));
         KPL_ASSERT_THAT(expression->node_kind != ASTNodeKind::Poison);
-        KPL_ASSERT_THAT(llvm_values.contains(expression->object_symbol_id));
-        KPL_ASSERT_THAT(llvm::isa<llvm::AllocaInst>(llvm_values[expression->object_symbol_id]));
-
-        llvm::Value* gep = llvm_values[expression->object_symbol_id];
-        for (const MemberAccessData& access_data : expression->access_data) {
-            KPL_ASSERT_THAT(access_data.struct_type_id != TypeId::invalid());
-            llvm::Type* llvm_type = get_llvm_type(access_data.struct_type_id);
-            KPL_ASSERT_THAT(llvm::isa<llvm::StructType>(llvm_type));
-            llvm::StructType* llvm_struct_type = llvm::cast<llvm::StructType>(llvm_type);
-            gep = builder.CreateStructGEP(llvm_struct_type, gep, access_data.member_index);
-        }
-        KPL_ASSERT_THAT(expression->member_type_id != TypeId::invalid());
-        llvm::Value* value = builder.CreateLoad(get_llvm_type(expression->member_type_id), gep);
-
+        llvm::Value* value = std::visit([this, expression](const auto& member_access_data) -> llvm::Value* {
+            using ValueType = std::decay_t<decltype(member_access_data)>;
+            if constexpr (std::is_same_v<ValueType, std::vector<StructMemberAccessData>>) {
+                KPL_ASSERT_THAT(llvm_values.contains(expression->object_symbol_id));
+                KPL_ASSERT_THAT(llvm::isa<llvm::AllocaInst>(llvm_values[expression->object_symbol_id]));
+                llvm::Value* gep = llvm_values[expression->object_symbol_id];
+                for (const StructMemberAccessData& access_data : member_access_data) {
+                    KPL_ASSERT_THAT(access_data.struct_type_id != TypeId::invalid());
+                    llvm::Type* llvm_type = get_llvm_type(access_data.struct_type_id);
+                    KPL_ASSERT_THAT(llvm::isa<llvm::StructType>(llvm_type));
+                    llvm::StructType* llvm_struct_type = llvm::cast<llvm::StructType>(llvm_type);
+                    gep = builder.CreateStructGEP(llvm_struct_type, gep, access_data.member_index);
+                }
+                KPL_ASSERT_THAT(expression->member_type_id != TypeId::invalid());
+                return builder.CreateLoad(get_llvm_type(expression->member_type_id), gep);
+            } else if constexpr (std::is_same_v<ValueType, EnumMemberAccessData>) {
+                Type* member_type = type_table.lookup(expression->member_type_id);
+                KPL_ASSERT_THAT(member_type->type_kind == TypeKind::Enum);
+                EnumType* enum_type = static_cast<EnumType*>(member_type);
+                KPL_ASSERT_THAT(enum_type->members.contains(member_access_data.member_identifier_id));
+                const StringId value_identifier_id = enum_type->members[member_access_data.member_identifier_id].value_id;
+                const std::string& value_string = StringPool::get().lookup(value_identifier_id);
+                KPL_ASSERT_THAT(member_access_data.underlying_type_id != TypeId::invalid());
+                const uint8_t radix = get_integer_format_radix(IntegerFormatKind::Decimal);
+                const Type* underlying_enum_type = type_table.lookup(member_access_data.underlying_type_id);
+                const uint32_t type_bitwidth = get_number_bitwidth(underlying_enum_type);
+                const llvm::APInt llvm_value(type_bitwidth, value_string, radix);
+                return llvm::ConstantInt::get(get_llvm_type(expression->member_type_id), llvm_value);
+            }
+            KPL_ASSERT_UNREACHABLE("Missing visit implementation for MemberAccessData '{}'", typeid(member_access_data).name());
+        },
+            expression->access_data);
         return {.llvm_value = value, .returns = false};
     }
 

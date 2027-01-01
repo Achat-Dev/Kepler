@@ -100,6 +100,7 @@ namespace kepler {
             case DiagnosticCode::MultipleMainMethods:
             case DiagnosticCode::MismatchingLinkageKind:
             case DiagnosticCode::InvalidVariadic:
+            case DiagnosticCode::InvalidAssignment:
             case DiagnosticCode::UnsupportedLogicalNegationType:
                 return DiagnosticSeverity::Error;
 

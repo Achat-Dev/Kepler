@@ -96,6 +96,7 @@ namespace kepler {
         MultipleMainMethods,
         MismatchingLinkageKind,
         InvalidVariadic,
+        InvalidAssignment,
         UnsupportedLogicalNegationType,
 
         // -- Unsupported --

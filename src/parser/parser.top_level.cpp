@@ -382,7 +382,6 @@ namespace kepler {
             IntegerLiteralExpression* expression = nullptr;
             if (current_token->token_kind == TokenKind::Assignment) {
                 next_token(true); // eat '='
-                // TODO: This should also allow for negative values
                 if (current_token->token_kind != TokenKind::Literal || !std::holds_alternative<IntegerLiteralTokenData>(current_token->data)) {
                     diagnostic_sink.report(DiagnosticCode::UnexpectedToken,
                         "Expected integer literal after '=' for enum value",
