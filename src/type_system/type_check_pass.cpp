@@ -293,9 +293,6 @@ namespace kepler {
             // Create an llvm APInt with the last value so implicit values can just increment this
             last_llvm_int = llvm::APInt(needed_type_bitwidth, StringPool::get().lookup(value_id), get_integer_format_radix(format_kind));
 
-            /*llvm::SmallVector<char> llvm_value_string;
-            last_llvm_int.toString(llvm_value_string, 10, is_underlying_type_signed);
-            std::println("{}: {}", StringPool::get().lookup(member.identifier_id), llvm_value_string);*/
             if (bounds_check_result.has_value()) {
                 // Convert the value to a decimal string and store it in the type
                 llvm::SmallVector<char> llvm_value_string;
@@ -304,47 +301,6 @@ namespace kepler {
                 KPL_ASSERT_THAT(enum_type->members.contains(member.identifier_id));
                 enum_type->members[member.identifier_id].value_id = StringPool::get().store(value_string);
             }
-            /*if (member.literal_expression == nullptr) {
-                last_llvm_int += 1;
-                bool value_fits_underlying_type = true;
-                if (is_underlying_type_signed) {
-                    value_fits_underlying_type = last_llvm_int.isSignedIntN(underlying_type_bitwidth);
-                } else {
-                    value_fits_underlying_type = last_llvm_int.isIntN(underlying_type_bitwidth);
-                }
-                if (!value_fits_underlying_type) {
-                    llvm::SmallVector<char> llvm_value_string;
-                    last_llvm_int.toString(llvm_value_string, get_integer_format_radix(IntegerFormatKind::Decimal), is_underlying_type_signed);
-                    const std::string message = std::format("Out of bounds integer literal: '{}{}' is too {} for underlying enum type '{}'",
-                        false ? "-" : "",
-                        std::string(llvm_value_string.begin(), llvm_value_string.end()),
-                        false ? "small" : "big",
-                        *underlying_type);
-                    diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), member.identifier_source_location);
-                    enum_node->node_kind = ASTNodeKind::Poison;
-                }
-            } else {
-                KPL_ASSERT_THAT(member.literal_expression->target_type_id == TypeId::invalid());
-                const TypeCheckResult typecheck_result = typecheck_integer_literal_expression(member.literal_expression, enum_node->underlying_type_id, false);
-                KPL_ASSERT_THAT(typecheck_result.status != TypeCheckResult::Status::PoisonedWithoutDiagnostic);
-                if (typecheck_result.status == TypeCheckResult::Status::PoisonedWithDiagnostic) {
-                    enum_node->node_kind = ASTNodeKind::Poison;
-                }
-                last_radix = get_integer_format_radix(member.literal_expression->format_kind);
-                const std::string& literal_string = StringPool::get().lookup(member.literal_expression->value_id);
-                last_llvm_int = llvm::APInt(needed_type_bitwidth, literal_string, last_radix);
-            }
-
-            llvm::SmallVector<char> llvm_value_string;
-            last_llvm_int.toString(llvm_value_string, last_radix, is_underlying_type_signed);
-            std::println("{}: {}", StringPool::get().lookup(member.identifier_id), llvm_value_string);
-            if (enum_node->node_kind != ASTNodeKind::Poison) {
-                llvm::SmallVector<char> llvm_value_string;
-                last_llvm_int.toString(llvm_value_string, get_integer_format_radix(IntegerFormatKind::Decimal), is_underlying_type_signed);
-                const std::string value_string(llvm_value_string.begin(), llvm_value_string.end());
-                KPL_ASSERT_THAT(enum_type->members.contains(member.identifier_id));
-                enum_type->members[member.identifier_id].value_id = StringPool::get().store(value_string);
-            }*/
         }
     }
 
@@ -590,51 +546,17 @@ namespace kepler {
             return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = i32_type_id};
         }
         const Type* requested_type = type_table.lookup(requested_type_id);
-        // TODO: Use integer_fits_bitwidth for the integer check
         if (is_integer_type(requested_type)) {
-            const std::string& literal_string = StringPool::get().lookup(expression->value_id);
-            const uint8_t radix = get_integer_format_radix(expression->format_kind);
-            const uint32_t type_bitwidth = get_number_bitwidth(requested_type);
-            // Represents the bits needed for the *absolute* value of the literal
-            const uint32_t needed_bitwidth = llvm::APInt::getBitsNeeded(literal_string, radix);
-            if (needed_bitwidth > type_bitwidth) {
-                const std::string message = std::format("Out of bounds integer literal: '{}{}' is too {} for type '{}'",
-                    is_negative ? "-" : "",
-                    literal_string,
-                    is_negative ? "small" : "big",
-                    *requested_type);
-                diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);
+            auto bounds_check_result = does_integer_fit_bitwidth(expression->value_id, expression->format_kind, requested_type_id, is_negative);
+            if (!bounds_check_result.has_value()) {
+                IntegerBoundCheckResult& result = bounds_check_result.error();
+                if (result.status != IntegerBoundCheckResult::Status::NegativeForUnsigned) {
+                    result.diagnostic.message += std::format(" for type '{}'", *type_table.lookup(requested_type_id));
+                }
+                diagnostic_sink.report(result.diagnostic.code, std::move(result.diagnostic.message), expression->source_location);
                 expression->node_kind = ASTNodeKind::Poison;
                 return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
             }
-
-            if (is_signed_integer_type(requested_type) && needed_bitwidth == type_bitwidth) {
-                // If a signed integer needs all bits, it has to be the minimum negative value
-                if (!is_negative) {
-                    const std::string message = std::format("Out of bounds integer literal: '{}' is too big for type '{}'", literal_string, *requested_type);
-                    diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);
-                    expression->node_kind = ASTNodeKind::Poison;
-                    return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
-                }
-
-                const llvm::APInt absolute_llvm_value(type_bitwidth, literal_string, radix);
-                if (absolute_llvm_value != llvm::APInt::getSignMask(type_bitwidth)) {
-                    const std::string message = std::format("Out of bounds integer literal: '-{}' is too small for type '{}'",
-                        literal_string,
-                        *requested_type);
-                    diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);
-                    expression->node_kind = ASTNodeKind::Poison;
-                    return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
-                }
-            } else if (is_unsigned_integer_type(requested_type) && is_negative) {
-                const std::string message = std::format("Out of bounds integer literal: negative value '-{}' can't be assigned to unsigned type '{}'",
-                    literal_string,
-                    *requested_type);
-                diagnostic_sink.report(DiagnosticCode::IntegerLiteralOutOfBounds, std::move(message), expression->source_location);
-                expression->node_kind = ASTNodeKind::Poison;
-                return {.status = TypeCheckResult::Status::PoisonedWithDiagnostic, .type_id = TypeId::invalid()};
-            }
-
             expression->target_type_id = requested_type_id;
             return {.status = TypeCheckResult::Status::RequestFulfilled, .type_id = requested_type_id};
         } else if (is_floating_point_type(requested_type)) {
