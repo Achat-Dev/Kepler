@@ -16,6 +16,7 @@
 #include "semantic_analysis/symbol_table.hpp"
 #include "type_system/type_table.hpp"
 #include "utils/assert.hpp"
+#include "utils/constants.hpp"
 #include "utils/string_pool.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -145,7 +146,9 @@ namespace kepler {
 
             // Create cast methods
             const StringId value_identifier_id = StringPool::get().store("value");
-            const StringId cast_identifier_id = StringPool::get().store(StringPool::get().lookup(bool_identifier_id) + ".__cast");
+            const std::string& bool_identifier = StringPool::get().lookup(bool_identifier_id);
+            const std::string& raw_cast_identifier = StringPool::get().lookup(constants::cast_identifier_id);
+            const StringId cast_identifier_id = StringPool::get().store(bool_identifier + '.' + raw_cast_identifier);
             const std::vector<TypeId> number_type_ids{
                 builtin_type_ids[TypeKind::I8],
                 builtin_type_ids[TypeKind::I16],
@@ -208,7 +211,9 @@ namespace kepler {
                 type_identifier_id, BinaryOperatorKind::GreaterEquals, symbol_table);
 
             // Create cast methods
-            const StringId cast_identifier_id = StringPool::get().store(StringPool::get().lookup(type_identifier_id) + ".__cast");
+            const std::string& type_identifier = StringPool::get().lookup(type_identifier_id);
+            const std::string& raw_cast_identifier = StringPool::get().lookup(constants::cast_identifier_id);
+            const StringId cast_identifier_id = StringPool::get().store(type_identifier + '.' + raw_cast_identifier);
             std::vector<TypeId> number_type_ids = {
                 builtin_type_ids[TypeKind::I8],
                 builtin_type_ids[TypeKind::I16],
@@ -290,7 +295,10 @@ namespace kepler {
         const TypeSymbol* enum_type_symbol = static_cast<const TypeSymbol*>(enum_symbol);
         // Create cast methods
         const StringId value_identifier_id = StringPool::get().store("value");
-        const StringId cast_to_enum_identifier_id = StringPool::get().store(StringPool::get().lookup(enum_type->identifier_id) + ".__cast");
+        const std::string& enum_type_identifier = StringPool::get().lookup(enum_type->identifier_id);
+        // Don't use a reference because we store strings between usages, which could invalide it and we still need the string later
+        const std::string raw_cast_identifier = StringPool::get().lookup(constants::cast_identifier_id);
+        const StringId cast_to_enum_identifier_id = StringPool::get().store(enum_type_identifier + '.' + raw_cast_identifier);
         std::vector<TypeKind> integer_type_kinds = {
             TypeKind::I8,
             TypeKind::I16,
@@ -309,7 +317,8 @@ namespace kepler {
             KPL_ASSERT_THAT(cast_to_enum_symbol_id.has_value());
             // Create cast from enum to builtin type
             const Symbol* integer_type_symbol = symbol_table.lookup(get_builtin_type_symbol_id(integer_type_kind));
-            const StringId cast_from_enum_identifier_id = StringPool::get().store(StringPool::get().lookup(integer_type_symbol->identifier_id) + ".__cast");
+            const std::string& integer_type_identifier = StringPool::get().lookup(integer_type_symbol->identifier_id);
+            const StringId cast_from_enum_identifier_id = StringPool::get().store(integer_type_identifier + '.' + raw_cast_identifier);
             const auto cast_from_enum_symbol_id = symbol_table.create_prototype(enum_type_symbol->module_id, integer_type_id, cast_from_enum_identifier_id,
                 LinkageKind::Export, {enum_type_id}, {value_identifier_id}, false, integer_type_symbol->id, true);
             KPL_ASSERT_THAT(cast_from_enum_symbol_id.has_value());

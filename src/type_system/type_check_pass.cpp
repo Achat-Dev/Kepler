@@ -38,6 +38,7 @@
 #include "type_system/type.hpp"
 #include "type_system/type_table.hpp"
 #include "utils/assert.hpp"
+#include "utils/constants.hpp"
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include "llvm/ADT/SmallVector.h"
@@ -618,7 +619,7 @@ namespace kepler {
         const Symbol* lhs_type_symbol = symbol_table.lookup(lhs_type->symbol_id);
         KPL_ASSERT_THAT(lhs_type_symbol->get_symbol_kind() == SymbolKind::Type);
         const TypeSymbol* lhs_type_type_symbol = static_cast<const TypeSymbol*>(lhs_type_symbol);
-        // Don't make this a reference because it could be invalidated by the StringPool::get().store() and we still need this identifier later
+        // Don't use a reference because it could be invalidated by the StringPool::get().store() and we still need this identifier later
         const std::string operator_identifier = StringPool::get().lookup(get_operator_identifier_id(underlying_operator_kind));
         const std::string& lhs_type_identifier = StringPool::get().lookup(lhs_type->identifier_id);
         const StringId lhs_method_identifier_id = StringPool::get().store(lhs_type_identifier + '.' + operator_identifier);
@@ -727,7 +728,9 @@ namespace kepler {
 
             // No builtin cast to self -> collect candidate symbol ids
             const TypeSymbol* type_symbol = static_cast<const TypeSymbol*>(symbol);
-            const StringId cast_identifier_id = StringPool::get().store(StringPool::get().lookup(type_symbol->identifier_id) + ".__cast");
+            const std::string& type_identifier = StringPool::get().lookup(type_symbol->identifier_id);
+            const std::string& raw_cast_identifier = StringPool::get().lookup(constants::cast_identifier_id);
+            const StringId cast_identifier_id = StringPool::get().store(type_identifier + '.' + raw_cast_identifier);
             for (SymbolId method_symbol_id : type_symbol->method_symbol_ids) {
                 KPL_ASSERT_THAT(method_symbol_id != SymbolId::invalid());
                 const Symbol* method_symbol = symbol_table.lookup(method_symbol_id);
@@ -749,7 +752,9 @@ namespace kepler {
                 std::string message;
                 if (expression->cast_data.is_cast) {
                     // No matching cast
-                    const StringId identifier_id = StringPool::get().store(get_full_identifier_from_path(expression->identifier_path) + ".__cast");
+                    const std::string callee_identifier = get_full_identifier_from_path(expression->identifier_path);
+                    const std::string& raw_cast_identifier = StringPool::get().lookup(constants::cast_identifier_id);
+                    const StringId identifier_id = StringPool::get().store(std::move(callee_identifier) + '.' + raw_cast_identifier);
                     message = std::format("No implementation of cast '{}'", get_prototype_signature(identifier_id, argument_type_ids, false, type_table));
                 } else {
                     // No matching function

@@ -19,6 +19,7 @@
 #include "type_system/type.hpp"
 #include "utils/arena_allocator.hpp"
 #include "utils/assert.hpp"
+#include "utils/constants.hpp"
 #include "utils/identifier_path.hpp"
 #include "utils/log.hpp"
 #include "utils/string_pool.hpp"
@@ -678,7 +679,7 @@ namespace kepler {
         const auto unary_operator_kind = get_unary_operator_kind_from_identifier_id(method_identifier_id);
         if (binary_operator_kind.has_value() || unary_operator_kind.has_value()) {
             return SpecialMethodKind::Operator;
-        } else if (method_identifier_id == StringPool::get().store("__cast")) {
+        } else if (method_identifier_id == constants::cast_identifier_id) {
             return SpecialMethodKind::Cast;
         }
         return SpecialMethodKind::None;

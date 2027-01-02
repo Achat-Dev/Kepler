@@ -38,6 +38,7 @@
 #include "semantic_analysis/symbol_table.hpp"
 #include "type_system/type.hpp"
 #include "utils/assert.hpp"
+#include "utils/constants.hpp"
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include "utils/string_utils.hpp"
@@ -361,7 +362,7 @@ namespace kepler {
         KPL_ASSERT_THAT(object_type_id != TypeId::invalid());
         KPL_ASSERT_THAT(method_identifier_id != StringId::invalid());
         // Ensure cast signature
-        if (method_identifier_id == StringPool::get().store("__cast") && prototype->return_type_id != object_type_id) {
+        if (method_identifier_id == constants::cast_identifier_id && prototype->return_type_id != object_type_id) {
             const std::string message = std::format("Type mismatch: A cast must return the type it's defined for (expected '{}', got '{}')",
                 *type_table.lookup(object_type_id),
                 *type_table.lookup(prototype->return_type_id));
