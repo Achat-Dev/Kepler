@@ -1019,37 +1019,16 @@ namespace kepler {
         KPL_ASSERT_THAT(candidate_symbol_id != SymbolId::invalid());
         expression->symbol_id = candidate_symbol_id;
 
-        // Check if it's a builtin cast
-        // Criterias:
-        // - Cast to a builtin type
-        // - Has exactly one argument of a builtin type
-        // - Is not variadic
+        // Set if it's a builtin cast
         if (!expression->cast_data.is_cast) {
             return;
         }
         const Symbol* candidate_symbol = symbol_table.lookup(candidate_symbol_id);
-        const Type* target_type = type_table.lookup(candidate_symbol->type_id);
-        KPL_ASSERT_THAT(target_type->id != get_builtin_type_id(TypeKind::Void));
-        if (!is_builtin_type(target_type)) {
-            return;
-        }
-
-        if (argument_type_ids.size() != 1) {
-            return;
-        }
-        const Type* original_argument_type = type_table.lookup(argument_type_ids[0]);
-        if (!is_builtin_type(original_argument_type)) {
-            return;
-        }
-
         KPL_ASSERT_THAT(candidate_symbol->get_symbol_kind() == SymbolKind::Prototype);
         const PrototypeSymbol* candidate_prototype_symbol = static_cast<const PrototypeSymbol*>(candidate_symbol);
-        if (candidate_prototype_symbol->is_variadic) {
-            return;
-        }
-
-        // It's a builtin cast
-        expression->cast_data.is_builtin_cast = true;
+        KPL_ASSERT_THAT(!candidate_prototype_symbol->is_variadic);
+        expression->cast_data.is_builtin_cast = candidate_prototype_symbol->is_builtin;
+        const Type* original_argument_type = type_table.lookup(argument_type_ids[0]);
         expression->cast_data.original_argument_type_id = original_argument_type->id;
     }
 

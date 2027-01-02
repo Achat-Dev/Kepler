@@ -165,7 +165,7 @@ namespace kepler {
         }
 
         void create_builtin_number_type_methods(TypeKind type_kind, SymbolTable& symbol_table) {
-            KPL_ASSERT_THAT(type_kind != TypeKind::Struct);
+            KPL_ASSERT_THAT(is_builtin_type_kind(type_kind));
             const SymbolId type_symbol_id = builtin_type_symbol_ids[type_kind];
             const TypeSymbol* type_symbol = static_cast<TypeSymbol*>(symbol_table.lookup(type_symbol_id));
             const ModuleId global_module_id = symbol_table.get_global_module()->id;
@@ -232,7 +232,7 @@ namespace kepler {
         }
 
         SymbolId create_builtin_type(TypeKind type_kind, SymbolTable& symbol_table, TypeTable& type_table) {
-            KPL_ASSERT_THAT(type_kind != TypeKind::Struct);
+            KPL_ASSERT_THAT(is_builtin_type_kind(type_kind));
             const ModuleId global_module_id = symbol_table.get_global_module()->id;
             const StringId identifier_id = get_type_kind_identifier_id(type_kind);
             // We need to use export for builtin types so that they are visible everywhere
@@ -279,11 +279,46 @@ namespace kepler {
         is_initialized = true;
     }
 
-    // TODO: Create casts from enum to integer types
+    void create_builtin_enum_methods(TypeId enum_type_id, SymbolTable& symbol_table, TypeTable& type_table) {
+        // TODO: Add operator methods for bitwise operators once they are implemented
+        KPL_ASSERT_THAT(is_initialized);
+        KPL_ASSERT_THAT(enum_type_id != TypeId::invalid());
+        const Type* enum_type = type_table.lookup(enum_type_id);
+        KPL_ASSERT_THAT(enum_type->type_kind == TypeKind::Enum);
+        const Symbol* enum_symbol = symbol_table.lookup(enum_type->symbol_id);
+        KPL_ASSERT_THAT(enum_symbol->get_symbol_kind() == SymbolKind::Type);
+        const TypeSymbol* enum_type_symbol = static_cast<const TypeSymbol*>(enum_symbol);
+        // Create cast methods
+        const StringId value_identifier_id = StringPool::get().store("value");
+        const StringId cast_to_enum_identifier_id = StringPool::get().store(StringPool::get().lookup(enum_type->identifier_id) + ".__cast");
+        std::vector<TypeKind> integer_type_kinds = {
+            TypeKind::I8,
+            TypeKind::I16,
+            TypeKind::I32,
+            TypeKind::I64,
+            TypeKind::U8,
+            TypeKind::U16,
+            TypeKind::U32,
+            TypeKind::U64,
+        };
+        for (TypeKind integer_type_kind : integer_type_kinds) {
+            const TypeId integer_type_id = get_builtin_type_id(integer_type_kind);
+            // Create cast from builtin type to enum
+            const auto cast_to_enum_symbol_id = symbol_table.create_prototype(enum_type_symbol->module_id, enum_type_id, cast_to_enum_identifier_id,
+                enum_type_symbol->linkage_kind, {integer_type_id}, {value_identifier_id}, false, enum_type_symbol->id, true);
+            KPL_ASSERT_THAT(cast_to_enum_symbol_id.has_value());
+            // Create cast from enum to builtin type
+            const Symbol* integer_type_symbol = symbol_table.lookup(get_builtin_type_symbol_id(integer_type_kind));
+            const StringId cast_from_enum_identifier_id = StringPool::get().store(StringPool::get().lookup(integer_type_symbol->identifier_id) + ".__cast");
+            const auto cast_from_enum_symbol_id = symbol_table.create_prototype(enum_type_symbol->module_id, integer_type_id, cast_from_enum_identifier_id,
+                LinkageKind::Export, {enum_type_id}, {value_identifier_id}, false, integer_type_symbol->id, true);
+            KPL_ASSERT_THAT(cast_from_enum_symbol_id.has_value());
+        }
+    }
 
     SymbolId get_builtin_type_symbol_id(TypeKind type_kind) {
         KPL_ASSERT_THAT(is_initialized);
-        KPL_ASSERT_THAT(builtin_type_symbol_ids.contains(type_kind), "Builtin type symbols dont't contain type kind {}", type_kind);
+        KPL_ASSERT_THAT(builtin_type_symbol_ids.contains(type_kind), "Builtin type symbols don't contain type kind {}", type_kind);
         return builtin_type_symbol_ids[type_kind];
     }
 
@@ -334,7 +369,11 @@ namespace kepler {
 
     bool is_builtin_type(const Type* type) {
         KPL_ASSERT_NOT_NULLPTR(type);
-        switch (type->type_kind) {
+        return is_builtin_type_kind(type->type_kind);
+    }
+
+    bool is_builtin_type_kind(TypeKind type_kind) {
+        switch (type_kind) {
             case TypeKind::Void:
             case TypeKind::Bool:
             case TypeKind::String:
@@ -353,7 +392,7 @@ namespace kepler {
             case TypeKind::Enum:
                 return false;
         }
-        KPL_ASSERT_UNREACHABLE("Missing type name id implementation for type kind '{}'", static_cast<int>(type->type_kind));
+        KPL_ASSERT_UNREACHABLE("Missing builtin type kind implementation for type kind '{}'", static_cast<int>(type_kind));
     }
 
     bool is_integer_type(const Type* type) {

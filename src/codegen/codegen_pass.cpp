@@ -1205,6 +1205,18 @@ namespace kepler {
         KPL_ASSERT_NOT_NULLPTR(original_type);
         KPL_ASSERT_NOT_NULLPTR(target_type);
         KPL_ASSERT_THAT(original_type != target_type);
+        // Translate enums to their underlying types
+        if (original_type->type_kind == TypeKind::Enum) {
+            const EnumType* original_enum_type = static_cast<const EnumType*>(original_type);
+            KPL_ASSERT_THAT(original_enum_type->underlying_type_id != TypeId::invalid());
+            original_type = type_table.lookup(original_enum_type->underlying_type_id);
+        }
+        if (target_type->type_kind == TypeKind::Enum) {
+            const EnumType* target_enum_type = static_cast<const EnumType*>(target_type);
+            KPL_ASSERT_THAT(target_enum_type->underlying_type_id != TypeId::invalid());
+            target_type = type_table.lookup(target_enum_type->underlying_type_id);
+        }
+
         switch (target_type->type_kind) {
             case TypeKind::Void:
             case TypeKind::String:

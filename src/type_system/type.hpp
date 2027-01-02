@@ -85,7 +85,10 @@ namespace kepler {
     SymbolId get_builtin_type_symbol_id(TypeKind type_kind);
     TypeId get_builtin_type_id(TypeKind type_kind);
     llvm::Type* get_builtin_llvm_type(TypeKind type_kind, llvm::LLVMContext& context);
+    void create_builtin_enum_methods(TypeId enum_type_id, SymbolTable& symbol_table, TypeTable& type_table);
     bool is_builtin_type(const Type* type);
+    // We sometimes need this method when we are at a point where types aren't created yet
+    bool is_builtin_type_kind(TypeKind type_kind);
     bool is_integer_type(const Type* type);
     bool is_signed_integer_type(const Type* type);
     bool is_unsigned_integer_type(const Type* type);

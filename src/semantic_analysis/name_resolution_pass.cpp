@@ -74,7 +74,7 @@ namespace kepler {
     }
 
     void NameResolutionPass::register_builtin_type_symbol(TypeKind type_kind) {
-        KPL_ASSERT_THAT(type_kind != TypeKind::Struct);
+        KPL_ASSERT_THAT(is_builtin_type_kind(type_kind));
         const Symbol* type_symbol = symbol_table.lookup(get_builtin_type_symbol_id(type_kind));
         builtin_type_symbol_ids.emplace(type_symbol->identifier_id, type_symbol->id);
     }
@@ -162,6 +162,11 @@ namespace kepler {
             Symbol* symbol = symbol_table.lookup(symbol_id.value());
             symbol->type_id = type_id;
             type_node->type_id = type_id;
+
+            // Create builtin methods for type if there are any
+            if (type_node->node_kind == ASTNodeKind::Enum) {
+                create_builtin_enum_methods(type_id, symbol_table, type_table);
+            }
         }
     }
 

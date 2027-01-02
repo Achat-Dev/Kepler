@@ -240,6 +240,9 @@ namespace kepler {
         KPL_ASSERT_THAT(return_type_id != TypeId::invalid());
         KPL_ASSERT_THAT(identifier_id != StringId::invalid());
         KPL_ASSERT_THAT(parameter_type_ids.size() == parameter_type_identifier_ids.size());
+        if (is_builtin) {
+            KPL_ASSERT_THAT(!is_variadic);
+        }
         Module& module = modules[module_id.value];
         KPL_ASSERT_THAT(module.current_scope_id.value < scopes.size(), "Scope count: {}, received id: {}", scopes.size(), module.current_scope_id.value);
         KPL_ASSERT_THAT(module.current_scope_id == module.scope_ids.front()); // Prototypes can only be defined on the top level

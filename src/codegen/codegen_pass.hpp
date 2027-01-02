@@ -177,8 +177,13 @@ namespace kepler {
             KPL_ASSERT_NOT_NULLPTR(value);
             KPL_ASSERT_NOT_NULLPTR(original_type);
             KPL_ASSERT_NOT_NULLPTR(target_type);
+            KPL_ASSERT_THAT(is_builtin_type(original_type));
             KPL_ASSERT_THAT(is_builtin_type(target_type));
-            KPL_ASSERT_THAT(original_type != target_type);
+            // Don't assert this because enums are translated to their underlying types during casts,
+            // so this could have been 'enum -> i32' but is now 'i32 -> i32'
+            if (original_type == target_type) {
+                return value;
+            }
             if (is_integer_type(original_type)) {
                 return builder.CreateIntCast(value, get_builtin_llvm_type(target_type->type_kind, context), is_signed);
             } else if (is_floating_point_type(original_type)) {
