@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/string_pool.hpp"
 #include <format>
 #include <optional>

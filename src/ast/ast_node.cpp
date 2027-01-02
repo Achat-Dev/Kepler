@@ -9,7 +9,7 @@
 
 #include "ast/ast_node.hpp"
 #include "diagnostics/source_location.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <llvm/IR/Function.h>
 
 namespace kepler {

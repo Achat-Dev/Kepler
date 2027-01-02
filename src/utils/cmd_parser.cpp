@@ -10,7 +10,7 @@
 #include "utils/cmd_parser.hpp"
 #include "diagnostics/diagnostic.hpp"
 #include "utils/ansi_codes.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/log.hpp"
 #include "utils/string_pool.hpp"
 #include "utils/string_utils.hpp"

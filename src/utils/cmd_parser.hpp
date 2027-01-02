@@ -10,7 +10,7 @@
 #pragma once
 
 #include "diagnostics/diagnostic.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/string_pool.hpp"
 #include <charconv>
 #include <cstdint>

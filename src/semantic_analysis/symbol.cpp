@@ -15,7 +15,7 @@
 #include "type_system/type.hpp"
 #include "type_system/type_table.hpp"
 #include "utils/ansi_codes.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/log.hpp"
 #include "utils/number_utils.hpp"
 #include "utils/string_pool.hpp"

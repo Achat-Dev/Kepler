@@ -8,7 +8,7 @@
  */
 
 #include "utils/arena_allocator.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>

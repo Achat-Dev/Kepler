@@ -7,7 +7,7 @@
  * If not, see <https://www.gnu.org/licenses/>
  */
 
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/log.hpp"
 #include <cctype>
 #include <cstddef>

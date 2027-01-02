@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <format>
 #include <llvm/IR/Module.h>
 #include <llvm/Passes/OptimizationLevel.h>

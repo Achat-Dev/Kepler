@@ -15,7 +15,7 @@
 #include "lexer/integer_format_kind.hpp"
 #include "lexer/operator_kind.hpp"
 #include "lexer/token.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/string_pool.hpp"
 #include "utils/string_utils.hpp"
 #include <cctype>

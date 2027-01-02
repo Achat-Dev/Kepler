@@ -8,7 +8,7 @@
  */
 
 #include "io/file.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <cstdint>
 #include <string>
 #include <vector>

@@ -11,7 +11,7 @@
 
 #include "diagnostics/diagnostic.hpp"
 #include "utils/ansi_codes.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <format>
 #include <print>
 #include <utility>

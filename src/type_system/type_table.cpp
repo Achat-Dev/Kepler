@@ -13,7 +13,7 @@
 #include "semantic_analysis/symbol_id.hpp"
 #include "type_system/type.hpp"
 #include "utils/arena_allocator.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/string_pool.hpp"
 #include <cstdint>
 #include <unordered_map>

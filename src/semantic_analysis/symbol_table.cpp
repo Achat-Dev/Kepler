@@ -18,7 +18,7 @@
 #include "semantic_analysis/symbol_id.hpp"
 #include "type_system/type.hpp"
 #include "utils/arena_allocator.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/identifier_path.hpp"
 #include "utils/log.hpp"
 #include "utils/string_pool.hpp"

@@ -8,7 +8,7 @@
  */
 
 #include "utils/identifier_path.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/string_pool.hpp"
 #include <string>
 

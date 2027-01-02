@@ -26,7 +26,7 @@
 #include "type_system/type.hpp"
 #include "type_system/type_check_pass.hpp"
 #include "type_system/type_table.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/cmd_parser.hpp"
 #include "utils/log.hpp"
 #include "version.hpp"

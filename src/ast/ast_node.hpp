@@ -11,7 +11,7 @@
 
 #include "diagnostics/source_location.hpp"
 #include "type_system/type.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <format>

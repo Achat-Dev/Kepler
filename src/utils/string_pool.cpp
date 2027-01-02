@@ -8,7 +8,7 @@
  */
 
 #include "utils/string_pool.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <cstdint>
 #include <string>
 #include <utility>

@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <string>

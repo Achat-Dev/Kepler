@@ -10,7 +10,7 @@
 #include "ast/prototype.hpp"
 #include "ast/expressions/member_expression.hpp"
 #include "type_system/type_table.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/string_pool.hpp"
 #include <format>
 #include <string>

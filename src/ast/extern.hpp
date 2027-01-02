@@ -12,7 +12,7 @@
 #include "ast/ast_node.hpp"
 #include "ast/prototype.hpp"
 #include "diagnostics/source_location.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <utility>
 
 namespace kepler {

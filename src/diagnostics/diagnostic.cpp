@@ -8,7 +8,7 @@
  */
 
 #include "diagnostics/diagnostic.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 
 namespace kepler {
 

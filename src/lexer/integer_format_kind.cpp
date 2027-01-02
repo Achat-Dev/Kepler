@@ -8,7 +8,7 @@
  */
 
 #include "lexer/integer_format_kind.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <cstdint>
 
 namespace kepler {

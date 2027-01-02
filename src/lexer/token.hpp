@@ -12,7 +12,7 @@
 #include "diagnostics/source_location.hpp"
 #include "lexer/integer_format_kind.hpp"
 #include "lexer/operator_kind.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/string_pool.hpp"
 #include <format>
 #include <string>

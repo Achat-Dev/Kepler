@@ -15,7 +15,7 @@
 #include "ast/function.hpp"
 #include "diagnostics/diagnostic_sink.hpp"
 #include "type_system/type_table.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <cstddef>
 #include <format>
 #include <string>

@@ -8,7 +8,7 @@
  */
 
 #include "codegen/optimizer.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <llvm/Analysis/CGSCCPassManager.h>
 #include <llvm/Analysis/LoopAnalysisManager.h>
 #include <llvm/IR/Module.h>

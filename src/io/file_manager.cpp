@@ -10,7 +10,7 @@
 #include "io/file_manager.hpp"
 #include "diagnostics/diagnostic.hpp"
 #include "io/file.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include <cstdint>
 #include <expected>
 #include <filesystem>

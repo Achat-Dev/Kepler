@@ -19,7 +19,7 @@
 #include "diagnostics/source_location.hpp"
 #include "lexer/token.hpp"
 #include "utils/arena_allocator.hpp"
-#include "utils/assert.h"
+#include "utils/assert.hpp"
 #include "utils/identifier_path.hpp"
 #include "utils/string_pool.hpp"
 #include <cstddef>
